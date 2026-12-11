@@ -2,7 +2,7 @@
     <div
         ref="navigationRoot"
         class="prayer-navigation"
-        @keydown.esc="menuOpen = false"
+        @keydown.esc="closeMenus"
     >
         <header class="desktop-header container">
             <div class="desktop-brand">
@@ -40,9 +40,9 @@
             <button
                 class="icon-button desktop-account-trigger"
                 type="button"
-                :aria-label="menuOpen ? 'Close account menu' : 'Open account menu'"
-                :aria-expanded="menuOpen"
-                @click.stop="menuOpen = !menuOpen"
+                :aria-label="accountMenuOpen ? 'Close account menu' : 'Open account menu'"
+                :aria-expanded="accountMenuOpen"
+                @click.stop="toggleAccountMenu"
             >
                 <img
                     v-if="user?.picture"
@@ -90,7 +90,7 @@
                 <div class="compact-actions">
                     <button
                         v-if="searchable"
-                        class="icon-button"
+                        class="icon-button search-toggle"
                         type="button"
                         :aria-label="searchOpen ? 'Close prayer search' : 'Search prayers'"
                         :aria-expanded="searchOpen"
@@ -102,11 +102,12 @@
                         </svg>
                     </button>
                     <button
+                        v-if="showMarkAllNotPrayed"
                         class="icon-button dots-button"
                         type="button"
-                        :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-                        :aria-expanded="menuOpen"
-                        @click.stop="menuOpen = !menuOpen"
+                        :aria-label="actionsMenuOpen ? 'Close prayer actions' : 'Open prayer actions'"
+                        :aria-expanded="actionsMenuOpen"
+                        @click.stop="toggleActionsMenu"
                     >
                         <span aria-hidden="true">•••</span>
                     </button>
@@ -115,7 +116,7 @@
 
             <label
                 v-if="searchOpen && searchable"
-                class="search-field"
+                class="search-field search-popout"
             >
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                     <circle cx="10.8" cy="10.8" r="6.8" />
@@ -133,7 +134,20 @@
         </header>
 
         <div
-            v-if="menuOpen"
+            v-if="actionsMenuOpen && showMarkAllNotPrayed"
+            class="actions-menu"
+            role="menu"
+            @click.stop
+        >
+            <button
+                type="button"
+                role="menuitem"
+                @click="onMarkAllNotPrayed"
+            >Mark all not prayed</button>
+        </div>
+
+        <div
+            v-if="accountMenuOpen"
             class="account-menu"
             @click.stop
         >
@@ -194,9 +208,9 @@
             <button
                 class="bottom-link account-bottom-trigger"
                 type="button"
-                :aria-label="menuOpen ? 'Close account menu' : 'Account and appearance'"
-                :aria-expanded="menuOpen"
-                @click.stop="menuOpen = !menuOpen"
+                :aria-label="accountMenuOpen ? 'Close account menu' : 'Account and appearance'"
+                :aria-expanded="accountMenuOpen"
+                @click.stop="toggleAccountMenu"
             >
                 <img
                     v-if="user?.picture"
@@ -224,19 +238,22 @@ const props = withDefaults(defineProps<{
     title?: string;
     searchable?: boolean;
     searchQuery?: string;
+    showMarkAllNotPrayed?: boolean;
     showBack?: boolean;
 }>(), {
     active: 'home',
     title: 'Prayer Schedule',
     searchable: false,
     searchQuery: '',
+    showMarkAllNotPrayed: false,
     showBack: false,
 });
-const { active, title, searchable, searchQuery, showBack } = toRefs(props);
+const { active, title, searchable, searchQuery, showMarkAllNotPrayed, showBack } = toRefs(props);
 
 const emit = defineEmits<{
     search: [query: string];
     back: [];
+    markAllNotPrayed: [];
 }>();
 
 const router = useRouter();
@@ -244,7 +261,28 @@ const { loggedIn, user, clear } = useUserSession();
 const navigationRoot = ref<HTMLElement | null>(null);
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchOpen = ref(false);
-const menuOpen = ref(false);
+const accountMenuOpen = ref(false);
+const actionsMenuOpen = ref(false);
+
+function onMarkAllNotPrayed() {
+    actionsMenuOpen.value = false;
+    emit('markAllNotPrayed');
+}
+
+function closeMenus() {
+    accountMenuOpen.value = false;
+    actionsMenuOpen.value = false;
+}
+
+function toggleAccountMenu() {
+    actionsMenuOpen.value = false;
+    accountMenuOpen.value = !accountMenuOpen.value;
+}
+
+function toggleActionsMenu() {
+    accountMenuOpen.value = false;
+    actionsMenuOpen.value = !actionsMenuOpen.value;
+}
 
 async function toggleSearch() {
     searchOpen.value = !searchOpen.value;
@@ -254,17 +292,27 @@ async function toggleSearch() {
         return;
     }
 
+    clearSearch();
+}
+
+function clearSearch() {
+    searchOpen.value = false;
     emit('search', '');
 }
 
 function onDocumentClick(event: MouseEvent) {
     if (navigationRoot.value && !navigationRoot.value.contains(event.target as Node)) {
-        menuOpen.value = false;
+        accountMenuOpen.value = false;
+        actionsMenuOpen.value = false;
+    }
+
+    if (searchOpen.value && event.target instanceof Element && !event.target.closest('.search-field, .search-toggle')) {
+        clearSearch();
     }
 }
 
 async function onLogout() {
-    menuOpen.value = false;
+    accountMenuOpen.value = false;
     await clear();
     await router.push('/');
 }
@@ -285,6 +333,7 @@ watch(searchable, (isSearchable) => {
     position: sticky;
     top: 0;
     z-index: 30;
+    margin-bottom: 1.1rem;
 }
 
 .desktop-header {
@@ -396,6 +445,16 @@ watch(searchable, (isSearchable) => {
     background: var(--color-surface);
 }
 
+.search-popout {
+    position: absolute;
+    top: 100%;
+    right: 1.2rem;
+    left: 1.2rem;
+    z-index: 5;
+    margin-top: 0.8rem;
+    box-shadow: 0 1.2rem 3.2rem color-mix(in srgb, var(--black) 16%, transparent);
+}
+
 .search-field input {
     width: 100%;
     min-width: 0;
@@ -420,6 +479,35 @@ watch(searchable, (isSearchable) => {
     border-radius: 1.2rem;
     background: var(--color-surface);
     box-shadow: 0 1.2rem 3.2rem color-mix(in srgb, var(--black) 20%, transparent);
+}
+
+.actions-menu {
+    position: absolute;
+    top: calc(100% + 0.7rem);
+    right: 1.2rem;
+    z-index: 50;
+    min-width: 19rem;
+    padding: 0.6rem;
+    border: 1px solid var(--color-border-2);
+    border-radius: 0.8rem;
+    background: var(--color-surface-2);
+    box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
+}
+
+.actions-menu button {
+    width: 100%;
+    min-height: 3.8rem;
+    padding: 0.8rem 1rem;
+    border-radius: 0.6rem;
+    color: var(--color-text);
+    font-size: 1.4rem;
+    font-weight: 700;
+    text-align: left;
+}
+
+.actions-menu button:hover,
+.actions-menu button:focus-visible {
+    background: var(--color-surface);
 }
 
 .account-identity {
@@ -555,6 +643,7 @@ watch(searchable, (isSearchable) => {
     .prayer-navigation {
         position: relative;
         top: auto;
+        margin-bottom: 0;
     }
 
     .compact-header,

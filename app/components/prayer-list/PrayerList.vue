@@ -2,38 +2,6 @@
 <div
     class="prayer-list-shell"
 >
-    <div class="prayer-list-actions">
-        <button
-            class="ctx-menu-btn"
-            type="button"
-            aria-label="Prayer list actions"
-            :aria-expanded="openMenuId === listMenuId"
-            @click.stop="toggleMenu(listMenuId)"
-        >
-            <SvgDots
-                alt=""
-                height="27"
-                width="27"
-            />
-        </button>
-        <div
-            v-if="openMenuId === listMenuId"
-            class="ctx-menu"
-            role="menu"
-            @click.stop
-        >
-            <ul>
-                <li
-                    role="menuitem"
-                    tabindex="0"
-                    @click.stop="onMarkAllCurrentDaysNotPrayed"
-                    @keydown.enter.prevent.stop="onMarkAllCurrentDaysNotPrayed"
-                >
-                    Mark all not prayed
-                </li>
-            </ul>
-        </div>
-    </div>
     <VueDraggable
         v-model="displayedPrayers"
         class="prayers"
@@ -191,7 +159,6 @@ import type { PrayerSummary } from '~~/shared/prayer';
 interface PrayerListActions {
     onMoved: (event: { data?: { id?: string }; newIndex?: number }) => void | Promise<void>;
     toggleMenu: (id: string) => void;
-    markAllNotPrayed: () => void | Promise<void>;
     getTileStyle: (id: string) => Record<string, string>;
     openPrayer: (id: string, dayNumber: number) => void | Promise<void>;
     restartPrayer: (prayer: PrayerSummary) => void;
@@ -209,11 +176,9 @@ const { activePrayerTransitionId, actions, searchQuery } = defineProps<{
 }>();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });
-const listMenuId = 'prayer-list';
 const {
     onMoved,
     toggleMenu,
-    markAllNotPrayed: onMarkAllCurrentDaysNotPrayed,
     getTileStyle: getPrayerTileStyle,
     openPrayer: onPrayerClick,
     restartPrayer: openRestartPrayerConfirm,

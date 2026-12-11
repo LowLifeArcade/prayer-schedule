@@ -562,16 +562,6 @@
         gap: 1rem;
     }
 
-    .prayer-list-actions {
-        position: relative;
-        justify-self: end;
-        z-index: 2;
-
-        &:has(.ctx-menu) {
-            z-index: 3;
-        }
-    }
-
     .ctx-menu-btn {
         display: grid;
         place-items: center;

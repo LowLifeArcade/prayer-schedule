@@ -9,7 +9,9 @@
             active="home"
             :searchable="loggedIn"
             :search-query="searchQuery"
+            :show-mark-all-not-prayed="loggedIn"
             @search="searchQuery = $event"
+            @mark-all-not-prayed="onMarkAllCurrentDaysNotPrayed"
         />
         <HomeGuestView v-if="!loggedIn" />
         <PrayerList
@@ -345,7 +347,6 @@ async function onDelete(id: string) {
 const prayerListActions = {
     onMoved,
     toggleMenu,
-    markAllNotPrayed: onMarkAllCurrentDaysNotPrayed,
     getTileStyle: getPrayerTileStyle,
     openPrayer: onPrayerClick,
     restartPrayer: openRestartPrayerConfirm,
