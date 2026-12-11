@@ -110,7 +110,7 @@ async function onSave() {
             method: 'put',
             body: buildPrayerPayload(),
         });
-        await router.push(`/prayer/${prayerId}`);
+        await returnFromEdit();
     } catch (error) {
         console.error({ error });
         errorMessage.value = 'Could not save this prayer.';
@@ -121,11 +121,25 @@ async function onSave() {
 
 function confirmCancelEdit() {
     showCancelConfirm.value = false;
-    router.back();
+    void returnFromEdit();
 }
 
 function onBack() {
-    router.back();
+    void returnFromEdit();
+}
+
+function returnFromEdit() {
+    const returnTo = route.query.returnTo;
+
+    if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        return router.replace(returnTo);
+    }
+
+    if (window.history.state?.back) {
+        return router.back();
+    }
+
+    return router.push(`/prayer/${prayerId}`);
 }
 </script>
 

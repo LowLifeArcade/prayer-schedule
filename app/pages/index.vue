@@ -300,7 +300,14 @@ async function onMarkAllCurrentDaysNotPrayed() {
 
 function onEdit(prayerId: string) {
     closeMenu();
-    router.push(`/prayer/${prayerId}/edit`);
+    const prayer = displayedPrayers.value.find((item) => item.id === prayerId);
+    const dayNumber = prayer?.currentDayNumber || 1;
+    const returnTo = dayNumber > 1 ? `/prayer/${prayerId}?day=${dayNumber}` : `/prayer/${prayerId}`;
+
+    router.push({
+        path: `/prayer/${prayerId}/edit`,
+        query: { returnTo },
+    });
 }
 
 async function onAddPrayer() {

@@ -209,6 +209,7 @@
 import { nextTick } from 'vue';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
+const route = useRoute();
 const router = useRouter();
 const { loggedIn } = useUserSession();
 const { data, refresh } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public');
@@ -224,6 +225,7 @@ const updatingPrayerId = ref<string | null>(null);
 const openMenuId = ref<string | null>(null);
 const openMenuTrigger = ref<HTMLButtonElement | null>(null);
 const selectedPreviewDay = ref<number | null>(null);
+const restoredPreviewId = ref<string | null>(null);
 const selectedPrayerDetail = ref<PrayerPreviewDetail | null>(null);
 const previewPending = ref(false);
 const previewFailed = ref(false);
@@ -266,8 +268,18 @@ watch(
 );
 
 watch(
-    filteredPublicPrayers,
-    (items) => {
+    [filteredPublicPrayers, () => route.query.preview],
+    ([items]) => {
+        const requestedPreviewId = typeof route.query.preview === 'string' ? route.query.preview : null;
+        const requestedPrayer = requestedPreviewId ? items.find((item) => item.id === requestedPreviewId) : null;
+
+        if (requestedPrayer && requestedPreviewId !== restoredPreviewId.value) {
+            restoredPreviewId.value = requestedPreviewId;
+            selectedPrayerId.value = requestedPrayer.id;
+            mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 1400px)').matches;
+            return;
+        }
+
         if (!items.length) {
             selectedPrayerId.value = null;
             mobilePreviewOpen.value = false;
@@ -360,7 +372,16 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
 function onEditPrayer(prayerId: string) {
     closePrayerMenu();
     mobilePreviewOpen.value = false;
-    void router.push(`/prayer/${prayerId}/edit`);
+    void router.push(editPrayerLocation(prayerId));
+}
+
+function editPrayerLocation(prayerId: string) {
+    return {
+        path: `/prayer/${prayerId}/edit`,
+        query: {
+            returnTo: `/prayers/public?preview=${encodeURIComponent(prayerId)}`,
+        },
+    };
 }
 </script>
 

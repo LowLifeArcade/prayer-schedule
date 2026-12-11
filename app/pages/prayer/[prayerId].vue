@@ -256,7 +256,10 @@ function onContextAction(id) {
     showPrayerActions.value = false;
 
     if (id === 'edit') {
-        router.push(`/prayer/${prayerId}/edit`);
+        router.push({
+            path: `/prayer/${prayerId}/edit`,
+            query: { returnTo: route.fullPath },
+        });
     } else if (id === 'restart') {
         showRestartConfirm.value = true;
     }
