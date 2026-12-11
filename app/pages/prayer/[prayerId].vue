@@ -497,9 +497,10 @@ async function onRestart() {
 
     .day-controls {
         display: flex;
+        width: 50%;
         align-items: flex-start;
         gap: 1.2rem;
-        min-width: min(100%, 28rem);
+        min-width: 0;
 
         .day-picker {
             display: grid;

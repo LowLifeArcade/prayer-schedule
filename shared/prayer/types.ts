@@ -113,6 +113,15 @@ export interface SelectedPrayerContentBlock {
     alt?: string;
 }
 
+export interface PrayerPreviewDetail {
+    body: string;
+    selectedDayTitle: string | null;
+    selectedDayBody: string | null;
+    selectedBlocks: SelectedPrayerContentBlock[];
+    selectedDayImageUrl: string | null;
+    selectedDayNumber: number;
+}
+
 export interface PrayerListDay {
     dayNumber: number;
     isComplete: boolean;

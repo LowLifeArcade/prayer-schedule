@@ -111,7 +111,14 @@
             >
                 <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
                 <h2>{{ selectedPrayer.title }}</h2>
-                <p class="preview">{{ selectedPrayer.readPreview || selectedPrayer.preview }}</p>
+                <PublicPrayerContent
+                    :title="selectedPrayer.title"
+                    :total-days="selectedPrayer.totalDays"
+                    :detail="selectedPrayerDetail"
+                    :loading="previewPending"
+                    :failed="previewFailed"
+                    @day-change="onPreviewDayChange"
+                />
                 <div class="actions">
                     <button
                         v-if="loggedIn"
@@ -157,7 +164,14 @@
                 <template v-if="selectedPrayer">
                     <div class="mobile-prayer-preview">
                         <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
-                        <p class="preview">{{ selectedPrayer.readPreview || selectedPrayer.preview }}</p>
+                        <PublicPrayerContent
+                            :title="selectedPrayer.title"
+                            :total-days="selectedPrayer.totalDays"
+                            :detail="selectedPrayerDetail"
+                            :loading="previewPending"
+                            :failed="previewFailed"
+                            @day-change="onPreviewDayChange"
+                        />
                         <div class="actions">
                             <button
                                 v-if="loggedIn"
@@ -193,7 +207,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
-import type { PublicPrayerSummary } from '~~/shared/prayer';
+import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
 const router = useRouter();
 const { loggedIn } = useUserSession();
@@ -209,6 +223,47 @@ const mobilePreviewOpen = ref(false);
 const updatingPrayerId = ref<string | null>(null);
 const openMenuId = ref<string | null>(null);
 const openMenuTrigger = ref<HTMLButtonElement | null>(null);
+const selectedPreviewDay = ref<number | null>(null);
+const selectedPrayerDetail = ref<PrayerPreviewDetail | null>(null);
+const previewPending = ref(false);
+const previewFailed = ref(false);
+
+watch(selectedPrayerId, () => {
+    selectedPreviewDay.value = null;
+});
+
+watch(
+    [selectedPrayerId, selectedPreviewDay],
+    async ([prayerId, dayNumber], _, onCleanup) => {
+        selectedPrayerDetail.value = null;
+        previewFailed.value = false;
+
+        if (!prayerId) {
+            previewPending.value = false;
+            return;
+        }
+
+        const controller = new AbortController();
+        onCleanup(() => controller.abort());
+        previewPending.value = true;
+
+        try {
+            selectedPrayerDetail.value = await $fetch<PrayerPreviewDetail>(`/api/prayer/${prayerId}`, {
+                query: dayNumber ? { day: dayNumber } : {},
+                signal: controller.signal,
+            });
+        } catch {
+            if (!controller.signal.aborted) {
+                previewFailed.value = true;
+            }
+        } finally {
+            if (!controller.signal.aborted) {
+                previewPending.value = false;
+            }
+        }
+    },
+    { immediate: true },
+);
 
 watch(
     filteredPublicPrayers,
@@ -260,6 +315,10 @@ function prayerActionLabel(prayer: PublicPrayerSummary) {
 function onSelectPrayer(prayerId: string) {
     selectedPrayerId.value = prayerId;
     mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 1400px)').matches;
+}
+
+function onPreviewDayChange(dayNumber: number) {
+    selectedPreviewDay.value = dayNumber;
 }
 
 async function onTogglePrayer(prayer: PublicPrayerSummary) {
@@ -541,19 +600,15 @@ function onEditPrayer(prayerId: string) {
             position: sticky;
             top: 2rem;
             align-self: start;
+            max-height: calc(100dvh - 4rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
         }
     }
 
     h2 {
         font-size: 4rem;
         line-height: 1.08;
-    }
-
-    .preview {
-        max-width: 72rem;
-        font-size: 2.1rem;
-        line-height: 1.6;
-        white-space: pre-wrap;
     }
 
     .actions {
@@ -566,11 +621,6 @@ function onEditPrayer(prayerId: string) {
     .mobile-prayer-preview {
         display: grid;
         gap: 1.2rem;
-    }
-
-    .mobile-prayer-preview .preview {
-        font-size: 1.8rem;
-        line-height: 1.55;
     }
 
     @media (width < 1400px) {
