@@ -2,7 +2,7 @@
     <Transition name="slide-up-panel">
         <div
             v-if="open"
-            class="slide-up-panel"
+            :class="['slide-up-panel', panelClass]"
             @click.self="emit('close')"
         >
             <section
@@ -44,6 +44,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 const props = defineProps<{
     open: boolean;
     label: string;
+    panelClass?: string;
 }>();
 
 const emit = defineEmits<{

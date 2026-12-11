@@ -257,6 +257,7 @@ const emit = defineEmits<{
     back: [];
     markAllNotPrayed: [];
     contextAction: [id: string];
+    dismissOverlays: [];
 }>();
 
 const router = useRouter();
@@ -280,11 +281,15 @@ function onContextAction(id: string) {
 function closeMenus() {
     accountMenuOpen.value = false;
     actionsMenuOpen.value = false;
+    emit('dismissOverlays');
 }
 
 function toggleAccountMenu() {
     actionsMenuOpen.value = false;
     accountMenuOpen.value = !accountMenuOpen.value;
+    if (accountMenuOpen.value) {
+        emit('dismissOverlays');
+    }
 }
 
 function toggleActionsMenu() {
