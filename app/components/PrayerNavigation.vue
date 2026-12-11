@@ -612,7 +612,7 @@ watch(searchable, (isSearchable) => {
     font-weight: 800;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1400px) {
     .prayer-navigation {
         position: relative;
         top: auto;

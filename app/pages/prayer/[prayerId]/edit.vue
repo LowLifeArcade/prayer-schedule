@@ -134,7 +134,7 @@ function onBack() {
     min-height: 100vh;
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
 
-    @media (width < 900px) {
+    @media (width < 1400px) {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 

@@ -373,7 +373,7 @@ async function onRestart() {
         padding-top: 2.8rem;
     }
 
-    @media (width < 900px) {
+    @media (width < 1400px) {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 
@@ -700,7 +700,7 @@ async function onRestart() {
         }
     }
 
-    @media (min-width: 900px) {
+    @media (min-width: 1400px) {
         .prayer-hero-actions {
             display: block;
         }

@@ -242,7 +242,7 @@ function onPanelKeydown(event: KeyboardEvent) {
     transform: translateY(100%);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1400px) {
     .slide-up-panel {
         display: none;
     }

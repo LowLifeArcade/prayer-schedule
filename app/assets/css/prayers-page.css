@@ -1211,7 +1211,7 @@
     text-align: center;
 }
 
-@media (width < 900px) {
+@media (width < 1400px) {
     .v-prayers {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }

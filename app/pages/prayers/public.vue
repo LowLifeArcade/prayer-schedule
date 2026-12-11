@@ -52,8 +52,17 @@
                             >
                                 {{ prayerActionLabel(prayer) }}
                             </button>
+                            <NuxtLink
+                                v-if="loggedIn && prayer.isOwner"
+                                class="public-prayer-menu__item"
+                                :to="`/prayer/${prayer.id}/edit`"
+                                role="menuitem"
+                                @click.stop="closePrayerMenu()"
+                            >
+                                Edit prayer
+                            </NuxtLink>
                             <a
-                                v-else
+                                v-if="!loggedIn"
                                 class="public-prayer-menu__item"
                                 href="/auth/google"
                                 role="menuitem"
@@ -113,8 +122,16 @@
                     >
                         {{ prayerActionLabel(selectedPrayer) }}
                     </button>
+                    <button
+                        v-if="selectedPrayer.isOwner"
+                        class="secondary-btn"
+                        type="button"
+                        @click="onEditPrayer(selectedPrayer.id)"
+                    >
+                        Edit prayer
+                    </button>
                     <a
-                        v-else
+                        v-if="!loggedIn"
                         class="primary-btn"
                         href="/auth/google"
                     >
@@ -151,8 +168,16 @@
                             >
                                 {{ prayerActionLabel(selectedPrayer) }}
                             </button>
+                            <button
+                                v-if="selectedPrayer.isOwner"
+                                class="secondary-btn"
+                                type="button"
+                                @click="onEditPrayer(selectedPrayer.id)"
+                            >
+                                Edit prayer
+                            </button>
                             <a
-                                v-else
+                                v-if="!loggedIn"
                                 class="primary-btn"
                                 href="/auth/google"
                             >
@@ -170,6 +195,7 @@
 import { nextTick } from 'vue';
 import type { PublicPrayerSummary } from '~~/shared/prayer';
 
+const router = useRouter();
 const { loggedIn } = useUserSession();
 const { data, refresh } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public');
 const publicPrayers = computed<PublicPrayerSummary[]>(() => data.value || []);
@@ -233,7 +259,7 @@ function prayerActionLabel(prayer: PublicPrayerSummary) {
 
 function onSelectPrayer(prayerId: string) {
     selectedPrayerId.value = prayerId;
-    mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 900px)').matches;
+    mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 1400px)').matches;
 }
 
 async function onTogglePrayer(prayer: PublicPrayerSummary) {
@@ -271,6 +297,12 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
     closePrayerMenu(true);
     await onTogglePrayer(prayer);
 }
+
+function onEditPrayer(prayerId: string) {
+    closePrayerMenu();
+    mobilePreviewOpen.value = false;
+    void router.push(`/prayer/${prayerId}/edit`);
+}
 </script>
 
 <style scoped>
@@ -284,6 +316,21 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
         border-radius: 0.8rem;
         cursor: pointer;
         font-weight: 800;
+    }
+
+    .secondary-btn {
+        display: inline-flex;
+        min-height: 4.8rem;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem 1.4rem;
+        border: 1px solid var(--color-border-2);
+        border-radius: 0.8rem;
+        background: var(--color-surface);
+        color: var(--color-text);
+        cursor: pointer;
+        font-weight: 800;
+        text-decoration: none;
     }
 
     .primary-btn {
@@ -319,6 +366,7 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
 
     .prayer-list {
         display: grid;
+        gap: 1rem;
         overflow: visible;
     }
 
@@ -488,6 +536,14 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
         padding: 2.4rem;
     }
 
+    @media (width >= 1400px) {
+        .prayer-reader {
+            position: sticky;
+            top: 2rem;
+            align-self: start;
+        }
+    }
+
     h2 {
         font-size: 4rem;
         line-height: 1.08;
@@ -517,7 +573,7 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
         line-height: 1.55;
     }
 
-    @media (width < 900px) {
+    @media (width < 1400px) {
         .library-shell {
             grid-template-columns: 1fr;
         }
@@ -531,7 +587,7 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
         z-index: 29;
     }
 
-    @media (width < 900px) {
+    @media (width < 1400px) {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 }

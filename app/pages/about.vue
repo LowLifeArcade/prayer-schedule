@@ -46,7 +46,7 @@ h1 {
     line-height: 1.55;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1400px) {
     .info-page {
         padding-bottom: 4rem;
     }
