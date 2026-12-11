@@ -159,34 +159,24 @@
             class="account-menu"
             @click.stop
         >
-            <div
-                v-if="loggedIn"
-                class="account-identity"
-            >
-                <img
-                    v-if="user?.picture"
-                    :src="user.picture"
-                    alt=""
-                    class="avatar"
-                />
-                <span>{{ user?.given_name || user?.name || 'Your account' }}</span>
-            </div>
-            <a
-                v-else
-                class="menu-link"
-                href="/auth/google"
-            >Sign in</a>
-            <div class="theme-section">
-                <span class="menu-heading">Appearance</span>
-                <ThemeToggle />
-            </div>
-            <button
-                v-if="loggedIn"
-                type="button"
-                class="menu-link logout-link"
-                @click="onLogout"
-            >Sign out</button>
+            <AccountMenuContent
+                :logged-in="loggedIn"
+                :user="user"
+                @logout="onLogout"
+            />
         </div>
+
+        <SlideUpPanel
+            :open="accountMenuOpen"
+            label="Account"
+            @close="accountMenuOpen = false"
+        >
+            <AccountMenuContent
+                :logged-in="loggedIn"
+                :user="user"
+                @logout="onLogout"
+            />
+        </SlideUpPanel>
 
         <nav
             class="bottom-bar"
@@ -196,6 +186,7 @@
                 to="/"
                 class="bottom-link"
                 :aria-current="active === 'home' ? 'page' : undefined"
+                @click="closeMenus"
             >
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                     <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
@@ -206,6 +197,7 @@
                 to="/prayers/public"
                 class="bottom-link"
                 :aria-current="active === 'public' ? 'page' : undefined"
+                @click="closeMenus"
             >
                 <svg aria-hidden="true" viewBox="0 0 24 24">
                     <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z" />
@@ -370,8 +362,7 @@ watch(searchable, (isSearchable) => {
 .compact-actions,
 .context-switcher,
 .desktop-brand,
-.desktop-links,
-.account-identity {
+.desktop-links {
     display: flex;
     align-items: center;
 }
@@ -487,7 +478,7 @@ watch(searchable, (isSearchable) => {
     top: calc(100% + 0.7rem);
     right: 1.2rem;
     z-index: 50;
-    display: grid;
+    display: none;
     gap: 1.2rem;
     width: min(30rem, calc(100vw - 2.4rem));
     padding: 1.4rem;
@@ -524,45 +515,6 @@ watch(searchable, (isSearchable) => {
 .actions-menu button:hover,
 .actions-menu button:focus-visible {
     background: var(--color-surface);
-}
-
-.account-identity {
-    gap: 1rem;
-    font-size: 1.5rem;
-    font-weight: 800;
-}
-
-.theme-section {
-    display: grid;
-    gap: 0.7rem;
-}
-
-.menu-heading {
-    color: var(--color-text-muted);
-    font-size: 1.2rem;
-    font-weight: 800;
-    text-transform: uppercase;
-}
-
-.menu-link {
-    display: flex;
-    align-items: center;
-    min-height: 4rem;
-    padding: 0.8rem;
-    border-radius: 0.8rem;
-    color: var(--color-text);
-    font-size: 1.5rem;
-    font-weight: 800;
-    text-align: left;
-}
-
-.menu-link:hover,
-.menu-link:focus-visible {
-    background: var(--color-surface-2);
-}
-
-.logout-link {
-    width: 100%;
 }
 
 .avatar {
@@ -721,6 +673,7 @@ watch(searchable, (isSearchable) => {
     }
 
     .account-menu {
+        display: grid;
         top: 6.5rem;
         right: max(calc((100vw - 1500px) / 2 + 1rem), 1rem);
     }

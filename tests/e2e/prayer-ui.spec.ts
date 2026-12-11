@@ -99,7 +99,7 @@ test.describe('authenticated prayer UI', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/prayers/public');
         await waitForHydration(page);
-        await expect(page.getByRole('heading', { name: 'Public prayers' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Shared Litany' })).toBeVisible();
         const addResponse = page.waitForResponse((response) => response.url().includes('/add') && response.request().method() === 'POST');
         await page.getByRole('button', { name: 'Add to my prayers' }).click();
         expect((await addResponse).ok()).toBe(true);
@@ -118,7 +118,7 @@ test.describe('authenticated prayer UI', () => {
         for (const path of ['/', `/prayer/${prayer.id}`, `/prayer/${prayer.id}/edit`]) {
             await page.goto(path);
             await waitForHydration(page);
-            await expect(page.getByText('Mobile Prayer', { exact: true }).first()).toBeVisible();
+            await expect(page.getByText('Mobile Prayer', { exact: true }).filter({ visible: true }).first()).toBeVisible();
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
             expect(overflow, `horizontal overflow at ${path}`).toBeLessThanOrEqual(1);
         }
