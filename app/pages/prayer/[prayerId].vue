@@ -208,6 +208,7 @@ const isEditing = computed(() => route.name === 'prayer-prayerId-edit');
 const previousPath = ref('');
 const showRestartConfirm = ref(false);
 const showPrayerActions = ref(false);
+const prayerSearchMatch = ref(null);
 const prayerCardStyle = computed(() => ({
     viewTransitionName: activePrayerTransitionId.value === String(prayerId) ? toPrayerTransitionName(prayerId) : 'none',
 }));
@@ -270,9 +271,10 @@ function searchPrayerText(query) {
         return;
     }
 
+    prayerSearchMatch.value?.classList.remove('prayer-search-match');
+    prayerSearchMatch.value = null;
+
     const root = document.querySelector('.prayer-content, .prayer-body');
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
 
     if (!query.trim()) {
         return;
@@ -288,14 +290,12 @@ function searchPrayerText(query) {
 
     while (textNode) {
         const text = textNode.textContent || '';
-        const matchIndex = text.toLocaleLowerCase().indexOf(normalizedQuery);
+        if (text.toLocaleLowerCase().includes(normalizedQuery)) {
+            const matchElement = textNode.parentElement;
 
-        if (matchIndex >= 0) {
-            const range = document.createRange();
-            range.setStart(textNode, matchIndex);
-            range.setEnd(textNode, matchIndex + normalizedQuery.length);
-            selection?.addRange(range);
-            textNode.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            matchElement?.classList.add('prayer-search-match');
+            prayerSearchMatch.value = matchElement;
+            matchElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
 
@@ -611,6 +611,12 @@ async function onRestart() {
     .prayer-content p.dynamic {
         padding-left: 2rem;
         border-left: 3px solid var(--color-border-2);
+    }
+
+    .prayer-search-match {
+        border-radius: 0.2rem;
+        background: color-mix(in srgb, var(--color-text) 12%, transparent);
+        box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--color-text) 12%, transparent);
     }
 
     .day-content {
