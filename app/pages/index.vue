@@ -5,68 +5,19 @@
             class="overlay"
             @click="openMenuId = null"
         ></div>
-        <div
-            v-if="showBSOD"
-            class="description"
-            @click="bsodRef?.focus()"
-        >
-            <pre>{{ prompt }}</pre>
-            <input
-                name=""
-                ref="bsodRef"
-                @keydown="showBSOD = false"
-            />
-        </div>
-        <div class="top-bar">
-            <div
-                class="logo"
-                @click="onLogoClick"
-            >
-                <h1>Prayer List</h1>
-            </div>
-            <div class="right-section">
-                <div
-                    v-if="loggedIn"
-                    class="user"
-                >
-                    <NuxtLink
-                        class="library-link"
-                        to="/prayers/public"
-                    >
-                        Public prayers
-                    </NuxtLink>
-                    <div class="name-section">
-                        <span>{{ user?.given_name }}</span>
-                        <div class="log-out">
-                            <button @click="onLogout">Log Out</button>
-                        </div>
-                    </div>
-                    <img
-                        :src="user?.picture"
-                        alt=""
-                        height="50"
-                        width="50"
-                    />
-                </div>
-                <div
-                    v-else
-                    class="login"
-                >
-                    <a
-                        class="login"
-                        href="/auth/google"
-                        >Login</a
-                    >
-                </div>
-                <ThemeToggle />
-            </div>
-        </div>
+        <PrayerNavigation
+            active="home"
+            :searchable="loggedIn"
+            :search-query="searchQuery"
+            @search="searchQuery = $event"
+        />
         <HomeGuestView v-if="!loggedIn" />
         <PrayerList
             v-show="loggedIn && !showAddPrayerForm"
-            v-model="displayedPrayers"
+            v-model="filteredPrayers"
             v-model:open-menu-id="openMenuId"
             :active-prayer-transition-id="activePrayerTransitionId"
+            :search-query="searchQuery"
             :actions="prayerListActions"
         />
         <button
@@ -124,14 +75,26 @@
 <script setup lang="ts">
 import type { PrayerSummary } from '~~/shared/prayer';
 
-const { loggedIn, user, fetch: refreshSession, clear, ready, openInPopup, session } = useUserSession();
+const { loggedIn } = useUserSession();
 const router = useRouter();
 const { ocrStatus, clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePrayerImageTools();
 const { activePrayerTransitionId, prefetchPrayerDetail, prefetchPrayerDetails, toPrayerTransitionName } = usePrayerDetailCache();
 
 const { data: prayers, pending, refresh, execute } = await useFetch<PrayerSummary[]>('/api/prayers');
 const displayedPrayers = ref<PrayerSummary[]>([]);
+const searchQuery = ref('');
 const sortPrayers = (items: PrayerSummary[] = []) => [...items].sort((a, b) => a.pos - b.pos);
+const filteredPrayers = computed({
+    get() {
+        const query = searchQuery.value.trim().toLocaleLowerCase();
+        return query ? displayedPrayers.value.filter((prayer) => prayer.title.toLocaleLowerCase().includes(query)) : displayedPrayers.value;
+    },
+    set(items: PrayerSummary[]) {
+        if (!searchQuery.value.trim()) {
+            displayedPrayers.value = items;
+        }
+    },
+});
 
 watch(
     prayers,
@@ -222,31 +185,12 @@ const {
 } = editor;
 const openMenuId = ref<string | null>(null);
 const restartPrayer = ref<PrayerSummary | null>(null);
-const showBSOD = ref(false);
-const bsodRef = ref<HTMLInputElement | null>(null);
 
 const toggleMenu = (id: string) => {
     openMenuId.value = openMenuId.value === id ? null : id;
 };
 
 const closeMenu = () => (openMenuId.value = null);
-const prompt = `C:\\WINDOWS>
-C:\\Documents and Settings\\${user.value?.name || 'anonymous'}>
-
-A fatal exception 0E has occurred at 0028:C0011E36 in VXD VMM(01) +
-00010E36. The current application will be terminated.
-
-*  Press any key to terminate the current application.
-*  Press CTRL+ALT+DEL again to restart your computer. You will
-   lose any unsaved information in all applications.
-
-Press any key to continue _`;
-
-async function onLogout() {
-    await clear();
-    refresh();
-}
-
 function getPrayerTileStyle(prayerId: string) {
     const id = String(prayerId);
 
@@ -355,16 +299,6 @@ async function onMarkAllCurrentDaysNotPrayed() {
 function onEdit(prayerId: string) {
     closeMenu();
     router.push(`/prayer/${prayerId}/edit`);
-}
-
-async function onLogoClick() {
-    if (true) {
-        return;
-    }
-
-    showBSOD.value = true;
-    await nextTick();
-    bsodRef.value?.focus();
 }
 
 async function onAddPrayer() {

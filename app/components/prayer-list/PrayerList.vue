@@ -37,6 +37,7 @@
     <VueDraggable
         v-model="displayedPrayers"
         class="prayers"
+        :disabled="Boolean(searchQuery.trim())"
         :delay="250"
         :delay-on-touch-only="true"
         :touch-start-threshold="8"
@@ -172,6 +173,13 @@
                 </div>
             </div>
         </li>
+        <li
+            v-if="searchQuery.trim() && displayedPrayers.length === 0"
+            class="search-empty"
+            aria-live="polite"
+        >
+            No prayers match “{{ searchQuery }}”.
+        </li>
     </VueDraggable>
 </div>
 </template>
@@ -194,9 +202,10 @@ interface PrayerListActions {
     selectDay: (id: string, dayNumber: number) => void;
 }
 
-const { activePrayerTransitionId, actions } = defineProps<{
+const { activePrayerTransitionId, actions, searchQuery } = defineProps<{
     activePrayerTransitionId?: string | null;
     actions: PrayerListActions;
+    searchQuery: string;
 }>();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });

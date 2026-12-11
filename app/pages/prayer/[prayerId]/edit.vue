@@ -3,7 +3,10 @@
         v-if="loggedIn"
         class="v-prayer-edit"
     >
-        <PrayerTopBar @back="onBack" />
+        <PrayerTopBar
+            :title="prayer.title || 'Untitled prayer'"
+            @back="onBack"
+        />
 
         <form
             class="prayer-form"
@@ -129,7 +132,11 @@ function onBack() {
 <style scoped>
 .v-prayer-edit {
     min-height: 100vh;
-    padding-bottom: 6rem;
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+
+    @media (width < 900px) {
+        padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+    }
 
     .prayer-form {
         display: flex;

@@ -6,9 +6,10 @@ export default defineEventHandler(async (event) => {
     const db = useDatabase();
 
     const { user } = await getUserSession(event);
-    if (!user || !id) {
-        throw createError({ statusCode: 401, message: 'Unauthorized' });
+    if (!id) {
+        throw createError({ statusCode: 400, message: 'Missing prayer id' });
     }
+    const userId = user?.uid ?? null;
 
     const prayer = await db.sql`
         SELECT p.*, pb.body, pp.user_id AS added_user_id
@@ -17,10 +18,10 @@ export default defineEventHandler(async (event) => {
             ON p.id = pb.prayer_id
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
-            AND pp.user_id = ${user.uid}
+            AND pp.user_id = ${userId}
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
-            AND (pp.user_id IS NOT NULL OR p.visibility = 'public')
+            AND (p.visibility = 'public' OR pp.user_id IS NOT NULL)
     `;
 
     if (!prayer.success) {
@@ -43,7 +44,7 @@ export default defineEventHandler(async (event) => {
     const progress = await db.sql`
         SELECT day_number
         FROM prayer_progress
-        WHERE user_id = ${user.uid}
+        WHERE user_id = ${userId}
             AND prayer_id = ${id}
     `;
 
@@ -91,7 +92,7 @@ export default defineEventHandler(async (event) => {
         selectedBlocks,
         selectedDayImageUrl: selectedDay?.image_url || null,
         selectedDayContentMode,
-        isOwner: prayerRow.user_id === user.uid,
+        isOwner: Boolean(user && prayerRow.user_id === user.uid),
         isAdded: Boolean(prayerRow.added_user_id),
         totalDays: dayRows.length || 1,
         completedDays: [...completedDays],

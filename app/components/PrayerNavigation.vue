@@ -1,0 +1,619 @@
+<template>
+    <div
+        ref="navigationRoot"
+        class="prayer-navigation"
+        @keydown.esc="menuOpen = false"
+    >
+        <header class="desktop-header container">
+            <div class="desktop-brand">
+                <button
+                    v-if="showBack"
+                    type="button"
+                    class="back-link"
+                    @click="emit('back')"
+                >
+                    <span aria-hidden="true">←</span>
+                    <span>Back</span>
+                </button>
+                <NuxtLink
+                    v-else
+                    to="/"
+                    class="brand"
+                >
+                    Prayer Schedule
+                </NuxtLink>
+                <span
+                    v-if="showBack"
+                    class="desktop-context"
+                >{{ title }}</span>
+            </div>
+
+            <nav
+                class="desktop-links"
+                aria-label="Main navigation"
+            >
+                <NuxtLink to="/prayers/public">Public Prayers</NuxtLink>
+                <NuxtLink to="/contact">Contact</NuxtLink>
+                <NuxtLink to="/about">About</NuxtLink>
+            </nav>
+
+            <button
+                class="icon-button desktop-account-trigger"
+                type="button"
+                :aria-label="menuOpen ? 'Close account menu' : 'Open account menu'"
+                :aria-expanded="menuOpen"
+                @click.stop="menuOpen = !menuOpen"
+            >
+                <img
+                    v-if="user?.picture"
+                    :src="user.picture"
+                    alt=""
+                    class="avatar"
+                />
+                <svg v-else class="profile-icon" aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                </svg>
+            </button>
+        </header>
+
+        <header class="compact-header">
+            <div class="compact-row">
+                <div class="page-context">
+                    <button
+                        v-if="showBack"
+                        type="button"
+                        class="back-link"
+                        @click="emit('back')"
+                    >
+                        <span aria-hidden="true">←</span>
+                    </button>
+                    <template v-if="active === 'context'">
+                        <span class="context-title">{{ title }}</span>
+                    </template>
+                    <nav
+                        v-else
+                        class="context-switcher"
+                        aria-label="Prayer lists"
+                    >
+                        <NuxtLink
+                            to="/"
+                            :aria-current="active === 'home' ? 'page' : undefined"
+                        >{{ loggedIn ? 'My Prayers' : 'Home' }}</NuxtLink>
+                        <NuxtLink
+                            to="/prayers/public"
+                            :aria-current="active === 'public' ? 'page' : undefined"
+                        >Public Prayers</NuxtLink>
+                    </nav>
+                </div>
+
+                <div class="compact-actions">
+                    <button
+                        v-if="searchable"
+                        class="icon-button"
+                        type="button"
+                        :aria-label="searchOpen ? 'Close prayer search' : 'Search prayers'"
+                        :aria-expanded="searchOpen"
+                        @click="toggleSearch"
+                    >
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <circle cx="10.8" cy="10.8" r="6.8" />
+                            <path d="m16 16 5 5" />
+                        </svg>
+                    </button>
+                    <button
+                        class="icon-button dots-button"
+                        type="button"
+                        :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
+                        :aria-expanded="menuOpen"
+                        @click.stop="menuOpen = !menuOpen"
+                    >
+                        <span aria-hidden="true">•••</span>
+                    </button>
+                </div>
+            </div>
+
+            <label
+                v-if="searchOpen && searchable"
+                class="search-field"
+            >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 5 5" />
+                </svg>
+                <input
+                    ref="searchInput"
+                    type="search"
+                    :value="searchQuery"
+                    placeholder="Search prayers"
+                    aria-label="Search prayers"
+                    @input="emit('search', ($event.target as HTMLInputElement).value)"
+                />
+            </label>
+        </header>
+
+        <div
+            v-if="menuOpen"
+            class="account-menu"
+            @click.stop
+        >
+            <div
+                v-if="loggedIn"
+                class="account-identity"
+            >
+                <img
+                    v-if="user?.picture"
+                    :src="user.picture"
+                    alt=""
+                    class="avatar"
+                />
+                <span>{{ user?.given_name || user?.name || 'Your account' }}</span>
+            </div>
+            <a
+                v-else
+                class="menu-link"
+                href="/auth/google"
+            >Sign in</a>
+            <div class="theme-section">
+                <span class="menu-heading">Appearance</span>
+                <ThemeToggle />
+            </div>
+            <button
+                v-if="loggedIn"
+                type="button"
+                class="menu-link logout-link"
+                @click="onLogout"
+            >Sign out</button>
+        </div>
+
+        <nav
+            class="bottom-bar"
+            aria-label="Main navigation"
+        >
+            <NuxtLink
+                to="/"
+                class="bottom-link"
+                :aria-current="active === 'home' ? 'page' : undefined"
+            >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
+                </svg>
+                <span>Home</span>
+            </NuxtLink>
+            <NuxtLink
+                to="/prayers/public"
+                class="bottom-link"
+                :aria-current="active === 'public' ? 'page' : undefined"
+            >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z" />
+                    <path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10h8" />
+                </svg>
+                <span>Public Prayers</span>
+            </NuxtLink>
+            <button
+                class="bottom-link account-bottom-trigger"
+                type="button"
+                :aria-label="menuOpen ? 'Close account menu' : 'Account and appearance'"
+                :aria-expanded="menuOpen"
+                @click.stop="menuOpen = !menuOpen"
+            >
+                <img
+                    v-if="user?.picture"
+                    :src="user.picture"
+                    alt=""
+                    class="avatar"
+                />
+                <svg v-else aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+                </svg>
+                <span>Account</span>
+            </button>
+        </nav>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { nextTick, onMounted, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+
+type ActiveNavigation = 'home' | 'public' | 'context';
+
+const props = withDefaults(defineProps<{
+    active?: ActiveNavigation;
+    title?: string;
+    searchable?: boolean;
+    searchQuery?: string;
+    showBack?: boolean;
+}>(), {
+    active: 'home',
+    title: 'Prayer Schedule',
+    searchable: false,
+    searchQuery: '',
+    showBack: false,
+});
+const { active, title, searchable, searchQuery, showBack } = toRefs(props);
+
+const emit = defineEmits<{
+    search: [query: string];
+    back: [];
+}>();
+
+const router = useRouter();
+const { loggedIn, user, clear } = useUserSession();
+const navigationRoot = ref<HTMLElement | null>(null);
+const searchInput = ref<HTMLInputElement | null>(null);
+const searchOpen = ref(false);
+const menuOpen = ref(false);
+
+async function toggleSearch() {
+    searchOpen.value = !searchOpen.value;
+    if (searchOpen.value) {
+        await nextTick();
+        searchInput.value?.focus();
+        return;
+    }
+
+    emit('search', '');
+}
+
+function onDocumentClick(event: MouseEvent) {
+    if (navigationRoot.value && !navigationRoot.value.contains(event.target as Node)) {
+        menuOpen.value = false;
+    }
+}
+
+async function onLogout() {
+    menuOpen.value = false;
+    await clear();
+    await router.push('/');
+}
+
+onMounted(() => document.addEventListener('click', onDocumentClick));
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick));
+
+watch(searchable, (isSearchable) => {
+    if (!isSearchable && searchOpen.value) {
+        searchOpen.value = false;
+        emit('search', '');
+    }
+});
+</script>
+
+<style scoped>
+.prayer-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+}
+
+.desktop-header {
+    display: none;
+}
+
+.compact-header {
+    position: relative;
+    z-index: 30;
+    padding: 0.8rem 1.6rem;
+    border-bottom: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    backdrop-filter: blur(14px);
+}
+
+.compact-row,
+.page-context,
+.compact-actions,
+.context-switcher,
+.desktop-brand,
+.desktop-links,
+.account-identity {
+    display: flex;
+    align-items: center;
+}
+
+.compact-row {
+    justify-content: space-between;
+    gap: 1.2rem;
+    min-height: 4.2rem;
+}
+
+.page-context {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.context-title {
+    overflow: hidden;
+    font-size: 1.8rem;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.context-switcher {
+    gap: 1.6rem;
+    min-width: 0;
+}
+
+.context-switcher a {
+    padding: 0.8rem 0.1rem;
+    border-bottom: 2px solid transparent;
+    color: var(--color-text-muted);
+    font-size: 1.45rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.context-switcher a[aria-current='page'] {
+    border-color: var(--color-text);
+    color: var(--color-text);
+}
+
+.compact-actions {
+    flex: none;
+    gap: 0.6rem;
+}
+
+.icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
+    border-radius: 50%;
+    color: var(--color-text);
+}
+
+.icon-button:hover,
+.icon-button:focus-visible {
+    background: var(--color-surface-2);
+}
+
+.icon-button svg,
+.search-field svg {
+    width: 2.2rem;
+    height: 2.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.dots-button span {
+    font-size: 1.8rem;
+    letter-spacing: 0.12rem;
+    transform: translateY(-0.3rem);
+}
+
+.search-field {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-top: 0.8rem;
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--color-border-2);
+    border-radius: 1rem;
+    background: var(--color-surface);
+}
+
+.search-field input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.5rem;
+}
+
+.account-menu {
+    position: absolute;
+    top: calc(100% + 0.7rem);
+    right: 1.2rem;
+    z-index: 50;
+    display: grid;
+    gap: 1.2rem;
+    width: min(30rem, calc(100vw - 2.4rem));
+    padding: 1.4rem;
+    border: 1px solid var(--color-border-2);
+    border-radius: 1.2rem;
+    background: var(--color-surface);
+    box-shadow: 0 1.2rem 3.2rem color-mix(in srgb, var(--black) 20%, transparent);
+}
+
+.account-identity {
+    gap: 1rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.theme-section {
+    display: grid;
+    gap: 0.7rem;
+}
+
+.menu-heading {
+    color: var(--color-text-muted);
+    font-size: 1.2rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.menu-link {
+    display: flex;
+    align-items: center;
+    min-height: 4rem;
+    padding: 0.8rem;
+    border-radius: 0.8rem;
+    color: var(--color-text);
+    font-size: 1.5rem;
+    font-weight: 800;
+    text-align: left;
+}
+
+.menu-link:hover,
+.menu-link:focus-visible {
+    background: var(--color-surface-2);
+}
+
+.logout-link {
+    width: 100%;
+}
+
+.avatar {
+    display: block;
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.profile-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.8;
+}
+
+.bottom-bar {
+    position: fixed;
+    right: 1.2rem;
+    bottom: max(1.2rem, env(safe-area-inset-bottom));
+    left: 1.2rem;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    max-width: 50rem;
+    margin-inline: auto;
+    padding: 0.7rem;
+    border: 1px solid var(--color-border-2);
+    border-radius: 1.6rem;
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    box-shadow: 0 0.8rem 2.6rem color-mix(in srgb, var(--black) 16%, transparent);
+    backdrop-filter: blur(16px);
+}
+
+.bottom-link {
+    display: flex;
+    min-width: 0;
+    min-height: 4.8rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    border-radius: 1rem;
+    color: var(--color-text-muted);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.bottom-link svg {
+    width: 2.1rem;
+    height: 2.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.bottom-link[aria-current='page'] {
+    background: var(--color-text);
+    color: var(--color-text-alt);
+}
+
+.bottom-link .avatar {
+    width: 2.1rem;
+    height: 2.1rem;
+}
+
+.bottom-link:focus-visible,
+.back-link:focus-visible,
+.desktop-links a:focus-visible,
+.brand:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+}
+
+.back-link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 3.8rem;
+    padding: 0 0.6rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+@media (min-width: 900px) {
+    .prayer-navigation {
+        position: relative;
+        top: auto;
+    }
+
+    .compact-header,
+    .bottom-bar {
+        display: none;
+    }
+
+    .desktop-header {
+        display: flex;
+        min-height: 7rem;
+        gap: 3rem;
+        padding-block: 1.2rem;
+    }
+
+    .desktop-brand {
+        min-width: 0;
+        gap: 1.5rem;
+    }
+
+    .brand {
+        color: var(--color-text);
+        font-size: 2rem;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+
+    .desktop-context {
+        overflow: hidden;
+        color: var(--color-text-muted);
+        font-size: 1.6rem;
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .desktop-links {
+        gap: clamp(1.2rem, 2.3vw, 3.2rem);
+        margin-left: auto;
+    }
+
+    .desktop-links a {
+        color: var(--color-text-muted);
+        font-size: 1.5rem;
+        font-weight: 800;
+    }
+
+    .desktop-links a:hover,
+    .desktop-links a.router-link-active {
+        color: var(--color-text);
+    }
+
+    .desktop-account-trigger {
+        flex: none;
+        border: 1px solid var(--color-border);
+    }
+
+    .account-menu {
+        top: 6.5rem;
+        right: max(calc((100vw - 1500px) / 2 + 1rem), 1rem);
+    }
+}
+</style>

@@ -1,27 +1,19 @@
 <template>
-    <main
-        v-if="loggedIn"
-        class="v-public-prayers container"
-    >
-        <header class="top-bar">
-            <button
-                class="back-btn"
-                type="button"
-                @click="router.push('/')"
-            >
-                <span aria-hidden="true">&lt;</span>
-                <span>My prayers</span>
-            </button>
-            <h1>Public prayers</h1>
-        </header>
+    <main class="v-public-prayers container">
+        <PrayerNavigation
+            active="public"
+            searchable
+            :search-query="searchQuery"
+            @search="searchQuery = $event"
+        />
 
         <section class="library-shell">
             <aside
-                v-if="publicPrayers.length"
+                v-if="filteredPublicPrayers.length"
                 class="prayer-list"
             >
                 <button
-                    v-for="prayer in publicPrayers"
+                    v-for="prayer in filteredPublicPrayers"
                     :key="prayer.id"
                     type="button"
                     class="prayer-row"
@@ -31,6 +23,13 @@
                     <strong>{{ prayer.title }}</strong>
                     <span>{{ prayer.totalDays }} {{ prayer.totalDays === 1 ? 'day' : 'days' }}</span>
                 </button>
+            </aside>
+            <aside
+                v-else-if="publicPrayers.length"
+                class="prayer-list search-empty"
+                aria-live="polite"
+            >
+                No prayers match “{{ searchQuery }}”.
             </aside>
 
             <article
@@ -49,6 +48,7 @@
                         Read prayer
                     </button>
                     <button
+                        v-if="loggedIn"
                         class="primary-btn"
                         type="button"
                         :disabled="selectedPrayer.isAdded || selectedPrayer.isOwner || adding"
@@ -56,6 +56,13 @@
                     >
                         {{ selectedPrayer.isAdded || selectedPrayer.isOwner ? 'In my prayers' : adding ? 'Adding' : 'Add to my prayers' }}
                     </button>
+                    <a
+                        v-else
+                        class="primary-btn"
+                        href="/auth/google"
+                    >
+                        Sign in to add
+                    </a>
                 </div>
             </article>
 
@@ -63,27 +70,30 @@
                 v-else
                 class="empty-state"
             >
-                <h2>No public prayers yet</h2>
-                <p>When someone makes a prayer public, it will appear here for others to pray with.</p>
+                <h2>{{ publicPrayers.length ? 'No matching prayers' : 'No public prayers yet' }}</h2>
+                <p>{{ publicPrayers.length ? 'Try a different search.' : 'When someone makes a prayer public, it will appear here for others to pray with.' }}</p>
             </section>
         </section>
     </main>
 </template>
 
-<script setup>
-definePageMeta({
-    middleware: 'auth',
-});
+<script setup lang="ts">
+import type { PublicPrayerSummary } from '~~/shared/prayer';
 
 const router = useRouter();
 const { loggedIn } = useUserSession();
-const { data, refresh } = await useFetch('/api/prayers/public');
-const publicPrayers = computed(() => data.value || []);
-const selectedPrayerId = ref(null);
+const { data, refresh } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public');
+const publicPrayers = computed<PublicPrayerSummary[]>(() => data.value || []);
+const searchQuery = ref('');
+const filteredPublicPrayers = computed<PublicPrayerSummary[]>(() => {
+    const query = searchQuery.value.trim().toLocaleLowerCase();
+    return query ? publicPrayers.value.filter((prayer) => prayer.title.toLocaleLowerCase().includes(query)) : publicPrayers.value;
+});
+const selectedPrayerId = ref<string | null>(null);
 const adding = ref(false);
 
 watch(
-    publicPrayers,
+    filteredPublicPrayers,
     (items) => {
         if (!items.length) {
             selectedPrayerId.value = null;
@@ -91,15 +101,15 @@ watch(
         }
 
         if (!items.some((item) => item.id === selectedPrayerId.value)) {
-            selectedPrayerId.value = items[0].id;
+            selectedPrayerId.value = items[0]?.id ?? null;
         }
     },
     { immediate: true },
 );
 
-const selectedPrayer = computed(() => publicPrayers.value.find((item) => item.id === selectedPrayerId.value));
+const selectedPrayer = computed(() => filteredPublicPrayers.value.find((item) => item.id === selectedPrayerId.value));
 
-async function onAddPrayer(prayerId) {
+async function onAddPrayer(prayerId: string) {
     adding.value = true;
 
     try {
@@ -119,22 +129,8 @@ async function onAddPrayer(prayerId) {
 <style scoped>
 .v-public-prayers {
     min-height: 100vh;
-    padding-block: 2rem 6rem;
+    padding-block: 0 6rem;
 
-    .top-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1.6rem;
-        margin-bottom: 3rem;
-    }
-
-    h1 {
-        font-size: 5.6rem;
-        line-height: 1;
-    }
-
-    .back-btn,
     .primary-btn,
     .secondary-btn {
         min-height: 4.8rem;
@@ -144,7 +140,6 @@ async function onAddPrayer(prayerId) {
         font-weight: 800;
     }
 
-    .back-btn,
     .secondary-btn {
         border: 1px solid var(--color-border-2);
         background: var(--color-surface);
@@ -152,9 +147,13 @@ async function onAddPrayer(prayerId) {
     }
 
     .primary-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         border: 1px solid var(--color-text);
         background: var(--color-text);
         color: var(--color-text-alt);
+        text-decoration: none;
     }
 
     .primary-btn:disabled {
@@ -167,6 +166,7 @@ async function onAddPrayer(prayerId) {
         grid-template-columns: minmax(24rem, 34rem) minmax(0, 1fr);
         gap: 2rem;
         align-items: start;
+        margin-top: 2rem;
     }
 
     .prayer-list,
@@ -180,6 +180,12 @@ async function onAddPrayer(prayerId) {
     .prayer-list {
         display: grid;
         overflow: hidden;
+    }
+
+    .search-empty {
+        padding: 1.6rem;
+        color: var(--color-text-muted);
+        font-size: 1.5rem;
     }
 
     .prayer-row {
@@ -233,18 +239,13 @@ async function onAddPrayer(prayerId) {
     }
 
     @media (width < 720px) {
-        .top-bar {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-
-        h1 {
-            font-size: 4.2rem;
-        }
-
         .library-shell {
             grid-template-columns: 1fr;
         }
+    }
+
+    @media (width < 900px) {
+        padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 }
 </style>

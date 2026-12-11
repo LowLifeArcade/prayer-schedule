@@ -1,15 +1,54 @@
 <template>
-    <div>
-about
-    </div>
+    <main class="info-page container">
+        <PrayerNavigation
+            active="context"
+            title="About"
+        />
+        <article class="info-card">
+            <p class="eyebrow">About</p>
+            <h1>Prayer Schedule</h1>
+            <p>Keep your prayers close, follow your daily progress, and discover prayers shared by the community.</p>
+        </article>
+    </main>
 </template>
 
-<script>
-    export default {
-        
-    }
-</script>
-
 <style scoped>
+.info-page {
+    min-height: 100vh;
+    padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+}
 
+.info-card {
+    display: grid;
+    gap: 1.4rem;
+    max-width: 82rem;
+    margin: 5rem auto;
+    padding: clamp(2rem, 5vw, 5rem);
+    border: 1px solid var(--color-border);
+    border-radius: 1.2rem;
+    background: var(--color-surface);
+}
+
+.eyebrow {
+    color: var(--color-text-muted);
+    font-size: 1.3rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+h1 {
+    font-size: clamp(3.2rem, 7vw, 5.6rem);
+}
+
+.info-card p:last-child {
+    max-width: 64rem;
+    font-size: 2rem;
+    line-height: 1.55;
+}
+
+@media (min-width: 900px) {
+    .info-page {
+        padding-bottom: 4rem;
+    }
+}
 </style>

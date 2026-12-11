@@ -2,10 +2,7 @@ import { getReadablePreview } from '~~/shared/prayer';
 
 export default defineEventHandler(async (event) => {
     const { user } = await getUserSession(event);
-
-    if (!user) {
-        throw createError({ statusCode: 401, message: 'Unauthorized' });
-    }
+    const userId = user?.uid ?? null;
 
     const db = useDatabase();
     const prayers = await db.sql`
@@ -28,7 +25,7 @@ export default defineEventHandler(async (event) => {
             ON pd.prayer_id = p.id
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
-            AND pp.user_id = ${user.uid}
+            AND pp.user_id = ${userId}
         WHERE p.visibility = 'public'
             AND p.deleted_at IS NULL
         GROUP BY p.id
@@ -48,7 +45,7 @@ export default defineEventHandler(async (event) => {
         creatorName: prayer.creator_name,
         totalDays: prayer.total_days || 1,
         isAdded: Boolean(prayer.is_added),
-        isOwner: prayer.user_id === user.uid,
+        isOwner: Boolean(user && prayer.user_id === user.uid),
         readPreview: getReadablePreview(prayer.body, typeof prayer.preview === 'string' ? prayer.preview : ''),
     }));
 });

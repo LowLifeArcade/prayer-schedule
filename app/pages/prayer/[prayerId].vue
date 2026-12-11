@@ -1,10 +1,15 @@
 <template>
     <NuxtPage v-if="isEditing" />
     <div
-        v-else-if="loggedIn"
+        v-else-if="data?.id"
         class="v-prayer"
     >
-        <PrayerTopBar @back="onBack" />
+        <PrayerTopBar
+            :title="data?.title || 'Prayer'"
+            searchable
+            @back="onBack"
+            @search="searchPrayerText"
+        />
 
         <main class="prayer-shell container">
             <section class="prayer-hero">
@@ -108,6 +113,13 @@
             </article>
 
             <div class="actions">
+                <a
+                    v-if="!loggedIn && data?.visibility === 'public'"
+                    class="sign-in-btn"
+                    href="/auth/google"
+                >
+                    Sign in to add this prayer
+                </a>
                 <button
                     v-if="data?.isOwner"
                     class="edit-btn"
@@ -145,10 +157,6 @@
 </template>
 
 <script setup>
-definePageMeta({
-    middleware: 'auth',
-});
-
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext
 const route = useRoute();
@@ -204,6 +212,44 @@ function onBack() {
     }
 
     router.back();
+}
+
+function searchPrayerText(query) {
+    if (!import.meta.client) {
+        return;
+    }
+
+    const root = document.querySelector('.prayer-content, .prayer-body');
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+
+    if (!query.trim()) {
+        return;
+    }
+
+    if (!root) {
+        return;
+    }
+
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let textNode = walker.nextNode();
+
+    while (textNode) {
+        const text = textNode.textContent || '';
+        const matchIndex = text.toLocaleLowerCase().indexOf(normalizedQuery);
+
+        if (matchIndex >= 0) {
+            const range = document.createRange();
+            range.setStart(textNode, matchIndex);
+            range.setEnd(textNode, matchIndex + normalizedQuery.length);
+            selection?.addRange(range);
+            textNode.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+
+        textNode = walker.nextNode();
+    }
 }
 
 async function onDayChange(dayNumber) {
@@ -267,7 +313,7 @@ async function onRestart() {
 <style>
 .v-prayer {
     min-height: 100vh;
-    padding-bottom: 6rem;
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
     background:
         linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 78%, transparent), transparent 34rem),
         var(--color-bg);
@@ -277,6 +323,10 @@ async function onRestart() {
         gap: 2.4rem;
         max-width: 920px;
         padding-top: 2.8rem;
+    }
+
+    @media (width < 900px) {
+        padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 
     .prayer-hero {
@@ -462,7 +512,8 @@ async function onRestart() {
 
     .edit-btn,
     .done-btn,
-    .restart-btn {
+    .restart-btn,
+    .sign-in-btn {
         min-height: 5.6rem;
         padding: 1.4rem 2.2rem;
         border-radius: 0.8rem;
@@ -478,6 +529,15 @@ async function onRestart() {
             filter: brightness(0.88);
             transform: translateY(-1px);
         }
+    }
+
+    .sign-in-btn {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--color-text);
+        background: var(--color-text);
+        color: var(--color-text-alt);
+        text-decoration: none;
     }
 
     .actions {
@@ -542,7 +602,8 @@ async function onRestart() {
 
         .edit-btn,
         .done-btn,
-        .restart-btn {
+        .restart-btn,
+        .sign-in-btn {
             width: 100%;
         }
     }
