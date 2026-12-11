@@ -3,12 +3,16 @@
     <div
         v-else-if="data?.id"
         class="v-prayer"
+        @click="showPrayerActions = false"
+        @keydown.esc="showPrayerActions = false"
     >
         <PrayerTopBar
             :title="data?.title || 'Prayer'"
             searchable
+            :context-actions="contextActions"
             @back="onBack"
             @search="searchPrayerText"
+            @context-action="onContextAction"
         />
 
         <main class="prayer-shell container">
@@ -45,6 +49,35 @@
                                 {{ day.dayNumber }}
                             </button>
                         </div>
+                    </div>
+                </div>
+
+                <div
+                    v-if="contextActions.length"
+                    class="prayer-hero-actions"
+                    @click.stop
+                >
+                    <button
+                        class="prayer-hero-menu-trigger"
+                        type="button"
+                        :aria-label="showPrayerActions ? 'Close prayer actions' : 'Open prayer actions'"
+                        :aria-expanded="showPrayerActions"
+                        @click="showPrayerActions = !showPrayerActions"
+                    >
+                        <SvgDots alt="" height="22" width="22" />
+                    </button>
+                    <div
+                        v-if="showPrayerActions"
+                        class="prayer-hero-menu"
+                        role="menu"
+                    >
+                        <button
+                            v-for="action in contextActions"
+                            :key="action.id"
+                            type="button"
+                            role="menuitem"
+                            @click="onContextAction(action.id)"
+                        >{{ action.label }}</button>
                     </div>
                 </div>
             </section>
@@ -112,6 +145,19 @@
                 </section>
             </article>
 
+            <div
+                v-if="data?.isAdded"
+                class="prayer-completion"
+            >
+                <button
+                    class="done-btn"
+                    :class="{ complete: isSelectedDayComplete }"
+                    @click="onDone"
+                >
+                    {{ isSelectedDayComplete ? 'Mark not prayed' : 'Mark prayed' }}
+                </button>
+            </div>
+
             <div class="actions">
                 <a
                     v-if="!loggedIn && data?.visibility === 'public'"
@@ -120,28 +166,6 @@
                 >
                     Sign in to add this prayer
                 </a>
-                <button
-                    v-if="data?.isOwner"
-                    class="edit-btn"
-                    @click="router.push(`/prayer/${prayerId}/edit`)"
-                >
-                    Edit
-                </button>
-                <button
-                    v-if="data?.isAdded"
-                    class="done-btn"
-                    :class="{ complete: isSelectedDayComplete }"
-                    @click="onDone"
-                >
-                    {{ isSelectedDayComplete ? 'Mark not prayed' : 'Mark prayed' }}
-                </button>
-                <button
-                    v-if="data?.isAdded && data?.totalDays > 1"
-                    class="restart-btn"
-                    @click="showRestartConfirm = true"
-                >
-                    Restart days
-                </button>
             </div>
         </main>
         <ConfirmModal
@@ -183,11 +207,25 @@ const router = useRouter();
 const isEditing = computed(() => route.name === 'prayer-prayerId-edit');
 const previousPath = ref('');
 const showRestartConfirm = ref(false);
+const showPrayerActions = ref(false);
 const prayerCardStyle = computed(() => ({
     viewTransitionName: activePrayerTransitionId.value === String(prayerId) ? toPrayerTransitionName(prayerId) : 'none',
 }));
 
 const isSelectedDayComplete = computed(() => data.value?.completedDays?.includes(selectedDayNumber.value));
+const contextActions = computed(() => {
+    const actions = [];
+
+    if (data.value?.isOwner) {
+        actions.push({ id: 'edit', label: 'Edit' });
+    }
+
+    if (data.value?.isAdded && data.value?.totalDays > 1) {
+        actions.push({ id: 'restart', label: 'Restart days' });
+    }
+
+    return actions;
+});
 const dayLabel = computed(() => {
     if (!data.value?.totalDays || data.value.totalDays <= 1) {
         return 'Prayer';
@@ -212,6 +250,16 @@ function onBack() {
     }
 
     router.back();
+}
+
+function onContextAction(id) {
+    showPrayerActions.value = false;
+
+    if (id === 'edit') {
+        router.push(`/prayer/${prayerId}/edit`);
+    } else if (id === 'restart') {
+        showRestartConfirm.value = true;
+    }
 }
 
 function searchPrayerText(query) {
@@ -345,8 +393,73 @@ async function onRestart() {
 
     .hero-copy {
         display: grid;
+        flex: 1;
         gap: 0.8rem;
-        /* min-width: 0; */
+        min-width: 0;
+    }
+
+    .prayer-hero-actions {
+        position: relative;
+        display: none;
+        flex: none;
+    }
+
+    .prayer-hero-menu-trigger {
+        display: grid;
+        place-items: center;
+        width: 4rem;
+        height: 4rem;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--color-text);
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible,
+        &[aria-expanded='true'] {
+            background: var(--color-surface-2);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-text);
+            outline-offset: 2px;
+        }
+    }
+
+    .prayer-hero-menu-trigger svg {
+        width: 2.2rem;
+        height: 2.2rem;
+    }
+
+    .prayer-hero-menu {
+        position: absolute;
+        top: calc(100% + 0.6rem);
+        right: 0;
+        z-index: 40;
+        min-width: 17rem;
+        padding: 0.6rem;
+        border: 1px solid var(--color-border-2);
+        border-radius: 0.8rem;
+        background: var(--color-surface-2);
+        box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
+
+        button {
+            display: block;
+            width: 100%;
+            min-height: 3.8rem;
+            padding: 0.8rem 1rem;
+            border-radius: 0.6rem;
+            color: var(--color-text);
+            font-size: 1.4rem;
+            font-weight: 700;
+            text-align: left;
+
+            &:hover,
+            &:focus-visible {
+                background: var(--color-surface);
+            }
+        }
     }
 
     .eyebrow {
@@ -502,25 +615,18 @@ async function onRestart() {
         border-top: 1px solid var(--color-border);
     }
 
-    .actions {
-        position: sticky;
-        bottom: 1.6rem;
+    .prayer-completion {
         display: flex;
         justify-content: flex-end;
-        pointer-events: none;
     }
 
-    .edit-btn,
     .done-btn,
-    .restart-btn,
     .sign-in-btn {
         min-height: 5.6rem;
         padding: 1.4rem 2.2rem;
         border-radius: 0.8rem;
         cursor: pointer;
         font-weight: 800;
-        pointer-events: auto;
-        box-shadow: 0 1rem 2.4rem color-mix(in srgb, var(--black) 18%, transparent);
         transition:
             filter 160ms ease,
             transform 160ms ease;
@@ -541,19 +647,8 @@ async function onRestart() {
     }
 
     .actions {
-        gap: 1rem;
-    }
-
-    .edit-btn {
-        border: 1px solid var(--color-border-2);
-        background: var(--color-surface);
-        color: var(--color-text);
-    }
-
-    .restart-btn {
-        border: 1px solid var(--color-border-2);
-        background: var(--color-surface-2);
-        color: var(--color-text);
+        display: flex;
+        justify-content: flex-end;
     }
 
     .done-btn {
@@ -571,6 +666,7 @@ async function onRestart() {
     @media (width < 560px) {
         .prayer-shell {
             gap: 1.8rem;
+            padding-top: 0;
         }
 
         h1 {
@@ -597,14 +693,16 @@ async function onRestart() {
 
         .actions {
             align-items: stretch;
-            flex-direction: column;
         }
 
-        .edit-btn,
-        .done-btn,
-        .restart-btn,
         .sign-in-btn {
             width: 100%;
+        }
+    }
+
+    @media (min-width: 900px) {
+        .prayer-hero-actions {
+            display: block;
         }
     }
 }

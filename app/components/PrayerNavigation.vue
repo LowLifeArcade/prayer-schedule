@@ -102,14 +102,14 @@
                         </svg>
                     </button>
                     <button
-                        v-if="showMarkAllNotPrayed"
+                        v-if="showMarkAllNotPrayed || contextActions.length"
                         class="icon-button dots-button"
                         type="button"
                         :aria-label="actionsMenuOpen ? 'Close prayer actions' : 'Open prayer actions'"
                         :aria-expanded="actionsMenuOpen"
                         @click.stop="toggleActionsMenu"
                     >
-                        <span aria-hidden="true">•••</span>
+                        <SvgDots alt="" height="22" width="22" />
                     </button>
                 </div>
             </div>
@@ -134,12 +134,20 @@
         </header>
 
         <div
-            v-if="actionsMenuOpen && showMarkAllNotPrayed"
-            class="actions-menu"
+            v-if="actionsMenuOpen && (showMarkAllNotPrayed || contextActions.length)"
+            class="actions-menu compact-context-menu"
             role="menu"
             @click.stop
         >
             <button
+                v-for="action in contextActions"
+                :key="action.id"
+                type="button"
+                role="menuitem"
+                @click="onContextAction(action.id)"
+            >{{ action.label }}</button>
+            <button
+                v-if="showMarkAllNotPrayed"
                 type="button"
                 role="menuitem"
                 @click="onMarkAllNotPrayed"
@@ -240,6 +248,7 @@ const props = withDefaults(defineProps<{
     searchQuery?: string;
     showMarkAllNotPrayed?: boolean;
     showBack?: boolean;
+    contextActions?: Array<{ id: string; label: string }>;
 }>(), {
     active: 'home',
     title: 'Prayer Schedule',
@@ -247,13 +256,15 @@ const props = withDefaults(defineProps<{
     searchQuery: '',
     showMarkAllNotPrayed: false,
     showBack: false,
+    contextActions: () => [],
 });
-const { active, title, searchable, searchQuery, showMarkAllNotPrayed, showBack } = toRefs(props);
+const { active, title, searchable, searchQuery, showMarkAllNotPrayed, showBack, contextActions } = toRefs(props);
 
 const emit = defineEmits<{
     search: [query: string];
     back: [];
     markAllNotPrayed: [];
+    contextAction: [id: string];
 }>();
 
 const router = useRouter();
@@ -267,6 +278,11 @@ const actionsMenuOpen = ref(false);
 function onMarkAllNotPrayed() {
     actionsMenuOpen.value = false;
     emit('markAllNotPrayed');
+}
+
+function onContextAction(id: string) {
+    actionsMenuOpen.value = false;
+    emit('contextAction', id);
 }
 
 function closeMenus() {
@@ -648,6 +664,10 @@ watch(searchable, (isSearchable) => {
 
     .compact-header,
     .bottom-bar {
+        display: none;
+    }
+
+    .compact-context-menu {
         display: none;
     }
 
