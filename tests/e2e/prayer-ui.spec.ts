@@ -35,8 +35,43 @@ test.describe('authenticated prayer UI', () => {
         await expect(page.getByPlaceholder('Optional section title').last()).toHaveValue('Imported image text');
         await expect(page.getByPlaceholder('Prayer text').last()).toHaveValue('Imported Hail Mary text');
 
-        await page.getByRole('button', { name: 'Create' }).click();
+        await page.locator('.compact-header').getByRole('button', { name: 'Create' }).click();
         await expect(page.locator('.prayer').filter({ hasText: 'UI Prayer' })).toBeVisible();
+    });
+
+    test('keeps creation options and actions available on desktop and mobile', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 800 });
+        await page.goto('/');
+        await waitForHydration(page);
+        await page.locator('.add-prayer').click();
+        const panel = page.locator('.edit-panel');
+        const bar = page.locator('.compact-header');
+        const title = page.locator('input[name="title"]');
+        await title.fill('Prayer for unity');
+        await expect(panel.getByRole('heading')).toHaveText('Prayer for unity');
+        await expect(panel.locator('time')).toHaveCount(0);
+        await expect(panel.getByRole('switch')).toHaveCount(3);
+        await panel.getByText('Multi day prayer').click();
+        await panel.getByRole('spinbutton', { name: 'Days' }).fill('4');
+        await page.locator('.dynamic-day textarea').first().fill('Lord, hear our prayer.');
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await expect(panel.getByText('Create')).toBeInViewport();
+        await expect(panel.getByText('Cancel')).toBeInViewport();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await expect(page.locator('.edit-options')).not.toBeInViewport();
+        await expect(bar.getByText('Create')).toBeInViewport();
+        await expect(bar.getByText('Cancel')).toBeInViewport();
+        await bar.getByText('Cancel').click();
+        await page.getByRole('button', { name: 'Keep editing' }).click();
+        await expect(title).toHaveValue('Prayer for unity');
+        await bar.getByText('Create').click();
+        await expect(page.locator('.prayer').filter({ hasText: 'Prayer for unity' }).locator('.day-option')).toHaveCount(4);
+        await page.locator('.add-prayer').click();
+        await expect(title).toHaveValue('');
+        await bar.getByText('Cancel').click();
+        await page.getByRole('button', { name: 'Discard' }).click();
+        await expect(page.locator('.add-prayer')).toBeVisible();
     });
 
     test('creates and edits a multi-day prayer', async ({ page, context }) => {
@@ -60,7 +95,7 @@ test.describe('authenticated prayer UI', () => {
         await page.locator('.dynamic-day textarea').nth(0).fill('First day from UI');
         await page.locator('.dynamic-day textarea').nth(1).fill('Second day from UI');
         await page.locator('.dynamic-day textarea').nth(2).fill('Third day from UI');
-        await page.getByRole('button', { name: 'Create' }).click();
+        await page.locator('.compact-header').getByRole('button', { name: 'Create' }).click();
 
         const list = await (await context.request.get('/api/prayers')).json();
         const prayer = list.find((item: { title: string }) => item.title === 'UI Novena');
@@ -245,7 +280,7 @@ test.describe('authenticated prayer UI', () => {
         await expect(tools).toBeHidden();
         await expect(page.getByRole('button', { name: 'Open prayer actions' })).toBeVisible();
         await add.click();
-        await expect(page.getByRole('button', { name: 'Create' })).toBeVisible();
+        await expect(page.locator('.compact-header').getByRole('button', { name: 'Create' })).toBeVisible();
     });
 
     test('desktop public logo animates on press and links to the prayer list', async ({ page }) => {

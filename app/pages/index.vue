@@ -1,11 +1,12 @@
 <template>
-    <div class="v-prayers container">
+    <div :class="{ 'v-prayers container': !showAddPrayerForm }">
         <div
             v-if="openMenuId != null"
             class="overlay"
             @click="openMenuId = null"
         ></div>
         <PrayerNavigation
+            v-if="!showAddPrayerForm"
             active="home"
             :searchable="loggedIn"
             :search-query="searchQuery"
@@ -47,29 +48,17 @@
             :actions="prayerListActions"
             @add="openPrayerEditor"
         />
-        <form
-            v-show="loggedIn && showAddPrayerForm"
-            class="prayer-form"
-            @submit.prevent
-        >
-            <PrayerEditorFields :editor="editor" />
-            <div class="btns">
-                <button
-                    type="button"
-                    class="btn form"
-                    @click="onAddPrayer"
-                >
-                    Create
-                </button>
-                <button
-                    type="button"
-                    class="btn cancel"
-                    @click="showCancelConfirm = true"
-                >
-                    Cancel
-                </button>
-            </div>
-        </form>
+        <PrayerEditorForm
+            v-if="loggedIn && showAddPrayerForm"
+            creating
+            :editor="editor"
+            :saving="creatingPrayer"
+            :error-message="createErrorMessage"
+            @submit="onAddPrayer"
+            @cancel="requestCancelCreate"
+            @back="requestCancelCreate"
+            @home="requestCancelCreate"
+        />
         <ConfirmModal
             :open="showCancelConfirm"
             title="Discard this prayer?"
@@ -174,34 +163,22 @@ async function onMoved(e: { data?: { id?: string }; newIndex?: number }) {
 
 const showAddPrayerForm = ref(false);
 const showCancelConfirm = ref(false);
-const openPrayerEditor = () => {
-    showAddPrayerForm.value = true;
-};
+const creatingPrayer = ref(false);
+const createErrorMessage = ref('');
 const editor = usePrayerEditor();
-const {
-    prayer,
-    dynamicContentBlocks,
-    reset: resetPrayerEditor,
-    syncDays,
-    changeDayCount,
-    addDay,
-    removeDay,
-    addContentBlock,
-    addImageContentBlock,
-    syncBlockType,
-    removeContentBlock,
-    moveContentBlock,
-    getDynamicDay,
-    getDynamicBlockLabel,
-    onImageDrop,
-    onDisplayImageFile,
-    onDayThumbnailImageFile,
-    addDisplayImageFromFile,
-    onTextImageFile,
-    addTextFromImage,
-    buildPrayerPayload,
-    onMultiDayToggle,
-} = editor;
+const { reset: resetPrayerEditor, buildPrayerPayload } = editor;
+
+async function openPrayerEditor() {
+    createErrorMessage.value = '';
+    showAddPrayerForm.value = true;
+    await nextTick();
+    window.scrollTo(0, 0);
+}
+
+function requestCancelCreate() {
+    if (!creatingPrayer.value) showCancelConfirm.value = true;
+}
+
 const openMenuId = ref<string | null>(null);
 const restartPrayer = ref<PrayerSummary | null>(null);
 
@@ -335,6 +312,9 @@ function onEdit(prayerId: string) {
 }
 
 async function onAddPrayer() {
+    if (creatingPrayer.value) return;
+    creatingPrayer.value = true;
+    createErrorMessage.value = '';
     try {
         const payload = buildPrayerPayload();
         await $fetch('/api/prayer', {
@@ -347,6 +327,9 @@ async function onAddPrayer() {
         refresh();
     } catch (error) {
         console.error({ error });
+        createErrorMessage.value = 'Could not create this prayer.';
+    } finally {
+        creatingPrayer.value = false;
     }
 }
 

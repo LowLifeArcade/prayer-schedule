@@ -12,7 +12,6 @@
                 name="title"
             />
         </label>
-        <PrayerEditorOptions v-if="!hideOptions" :editor="editor" />
         <div
             v-if="!prayer.isMultiDay"
             class="content-builder"
@@ -380,7 +379,7 @@
 </template>
 
 <script setup lang="ts">
-const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor>; hideOptions?: boolean }>();
+const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor> }>();
 const { ocrStatus } = usePrayerImageTools();
 const {
     prayer,
@@ -407,38 +406,6 @@ const {
 <style scoped>
 .prayer-editor-fields {
     display: contents;
-
-    .prayer-form {
-        display: flex;
-        flex-direction: column;
-        gap: 3rem;
-        max-width: 800px;
-        padding-top: 2.8rem;
-        padding-inline: 1rem;
-        margin-inline: auto;
-    }
-
-    .edit-mode {
-        display: grid;
-        gap: 0.8rem;
-        padding: 1.4rem 1.6rem;
-        border: 1px solid var(--color-border-2);
-        border-left: 0.6rem solid firebrick;
-        border-radius: 0.8rem;
-        background: var(--color-surface);
-
-        p {
-            color: var(--color-text-muted);
-            font-size: 1.3rem;
-            font-weight: 800;
-            text-transform: uppercase;
-        }
-
-        h2 {
-            font-size: 2.4rem;
-            line-height: 1.15;
-        }
-    }
 
     label h4,
     .title h4 {
