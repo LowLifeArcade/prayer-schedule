@@ -25,7 +25,9 @@ export function normalizePrayerDays(value: unknown): PrayerDayInput[] {
 export function normalizePrayerWritePayload(input: PrayerWritePayload): NormalizedPrayerWritePayload {
     const title = input.title?.trim() || '';
     const body = input.body?.trim() || '';
-    const contentBlocks = normalizeContentBlocks(input.contentBlocks);
+    const isDraft = input.isDraft === true;
+    const visibility = input.visibility === 'public' ? 'public' : 'private';
+    const contentBlocks = normalizeContentBlocks(input.contentBlocks, isDraft);
     const days = normalizePrayerDays(input.days);
     const serializedBody = contentBlocks.length ? serializeContentBlocks(contentBlocks) : body;
     const previewSource = contentBlocks.length ? renderContentBlocks(contentBlocks, days[0]?.dayNumber || 1) : body;
@@ -38,7 +40,8 @@ export function normalizePrayerWritePayload(input: PrayerWritePayload): Normaliz
         days,
         contentBlocks,
         listName: input.listName || 'default',
-        visibility: input.visibility === 'public' ? 'public' : 'private',
+        visibility: isDraft ? 'private' : visibility,
+        draftVisibility: isDraft ? visibility : null,
         showTitleInThumbnail: input.showTitleInThumbnail !== false,
     };
 }

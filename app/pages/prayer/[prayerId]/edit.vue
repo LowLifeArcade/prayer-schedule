@@ -5,7 +5,9 @@
             :dates="dates"
             :saving="saving"
             :error-message="errorMessage"
-            @submit="onSave"
+            :creating="data?.isDraft"
+            @submit="onSave()"
+            @save-draft="onSave(true)"
             @cancel="discardTarget = 'back'"
             @back="onBack"
             @home="onHome"
@@ -45,13 +47,13 @@ watch(
     data,
     (value) => {
         if (!value?.id) return;
-        loadPrayerEditor(value);
+        loadPrayerEditor({ ...value, visibility: value.draft_visibility ?? value.visibility });
         initialPrayer = JSON.stringify(prayer);
     },
     { immediate: true },
 );
 
-async function onSave() {
+async function onSave(isDraft = false) {
     if (saving.value) return;
     saving.value = true;
     errorMessage.value = '';
@@ -59,7 +61,7 @@ async function onSave() {
     try {
         await $fetch(`/api/prayer/${prayerId}`, {
             method: 'put',
-            body: buildPrayerPayload(),
+            body: { ...buildPrayerPayload(), isDraft },
         });
         await returnFromEdit();
     } catch (error) {
@@ -84,10 +86,12 @@ function confirmCancelEdit() {
 }
 
 function onBack() {
+    if (data.value?.isDraft) return onHome();
     void returnFromEdit();
 }
 
 function returnFromEdit() {
+    if (data.value?.isDraft) return router.replace('/');
     const returnTo = route.query.returnTo;
 
     if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) {

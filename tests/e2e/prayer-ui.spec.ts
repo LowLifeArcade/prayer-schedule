@@ -74,6 +74,32 @@ test.describe('authenticated prayer UI', () => {
         await expect(page.locator('.add-prayer')).toBeVisible();
     });
 
+    test('saves a mobile draft, resumes on desktop, and finishes the same prayer', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 800 });
+        await page.goto('/');
+        await waitForHydration(page);
+        await page.locator('.add-prayer').click();
+        await page.getByText('Public prayer', { exact: true }).click();
+        await page.getByPlaceholder('Prayer text').fill('Lord, hear us.');
+        await page.locator('.compact-header').getByRole('button', { name: 'Save draft' }).click();
+        const badge = page.getByRole('button', { name: /Resume draft:/ });
+        await expect(badge).toBeVisible();
+        await page.reload();
+        await waitForHydration(page);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await badge.click();
+        await expect(page.getByPlaceholder('Prayer text')).toHaveValue('Lord, hear us.');
+        await expect(page.getByRole('switch', { name: 'Public prayer' })).toBeChecked();
+        await page.locator('input[name="title"]').fill('Evening offering');
+        await page.getByRole('button', { name: 'Save draft' }).click();
+        await expect(badge).toHaveAccessibleName('Resume draft: Evening offering');
+        await page.getByText('Evening offering', { exact: true }).click();
+        await page.getByRole('button', { name: 'Create' }).click();
+        await expect(page.locator('.prayer')).toHaveCount(1);
+        await expect(page.locator('.prayer')).toContainText('Evening offering');
+        await expect(badge).toHaveCount(0);
+    });
+
     test('creates and edits a multi-day prayer', async ({ page, context }) => {
         await page.goto('/');
         await waitForHydration(page);

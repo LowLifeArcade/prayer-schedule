@@ -42,6 +42,7 @@ export interface PrayerDayInput {
 }
 
 export interface PrayerWritePayload {
+    isDraft?: boolean;
     title: string;
     body?: string;
     days?: unknown;
@@ -52,6 +53,7 @@ export interface PrayerWritePayload {
 }
 
 export interface NormalizedPrayerWritePayload {
+    draftVisibility: PrayerVisibility | null;
     title: string;
     body: string;
     serializedBody: string;
@@ -131,6 +133,7 @@ export interface PrayerListDay {
 }
 
 export interface PrayerSummary {
+    isDraft: boolean;
     id: string;
     title: string;
     user_id: string;

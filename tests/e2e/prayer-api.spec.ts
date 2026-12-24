@@ -59,6 +59,24 @@ test.describe('authenticated prayer API with local D1', () => {
         expect(list.find((item: { id: string }) => item.id === first.id)).toBeTruthy();
     });
 
+    test('keeps an unfinished public prayer private until Create', async ({ request }) => {
+        const block = { id: 'photo', type: 'image', title: 'Unfinished', imageUrl: '', alt: 'Retain this' };
+        const draft = await createPrayer(request, { title: '', isDraft: true, visibility: 'public', contentBlocks: [block] });
+        expect(draft).toMatchObject({ isDraft: true, visibility: 'private' });
+        const url = `/api/prayer/${draft.id}`;
+        expect(await (await request.get(url)).json()).toMatchObject({ contentBlocks: [block], draft_visibility: 'public' });
+        expect((await request.post(url + '/progress', { data: { dayNumber: 1 } })).status()).toBe(404);
+        await loginAs(request, 'member');
+        expect(await (await request.get('/api/prayers/public')).json()).not.toContainEqual(expect.objectContaining({ id: draft.id }));
+        expect(await (await request.get(url)).json()).toEqual({});
+        expect((await request.post(url + '/add', { data: {} })).ok()).toBe(false);
+        expect((await request.put(url, { data: { title: 'Not mine' } })).status()).toBe(404);
+        await loginAs(request);
+        expect((await request.put(url, { data: { title: '', isDraft: false } })).status()).toBe(422);
+        expect((await request.put(url, { data: { title: 'Finished', visibility: 'public', isDraft: false } })).ok()).toBe(true);
+        expect(await (await request.get('/api/prayers/public')).json()).toContainEqual(expect.objectContaining({ id: draft.id }));
+    });
+
     test('shares a public prayer without transferring ownership', async ({ request }) => {
         const publicPrayer = await createPrayer(request, { title: 'Public Rosary', visibility: 'public' });
         await loginAs(request, 'member');

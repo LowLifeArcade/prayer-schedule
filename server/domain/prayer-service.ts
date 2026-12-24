@@ -34,7 +34,7 @@ export class PrayerService {
 
     private prepare(id: string, userId: string, input: PrayerWritePayload): PrayerWriteRecord {
         const payload = normalizePrayerWritePayload(input);
-        if (!payload.title) throw new PrayerValidationError('Title is required');
+        if (!payload.title && !payload.draftVisibility) throw new PrayerValidationError('Title is required');
         return { id, userId, ...payload };
     }
 }

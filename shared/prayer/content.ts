@@ -23,7 +23,7 @@ function normalizeDynamicDays(value: unknown): PrayerDynamicContentDay[] {
         .sort((a, b) => a.dayNumber - b.dayNumber);
 }
 
-export function normalizeContentBlocks(value: unknown): PrayerContentBlock[] {
+export function normalizeContentBlocks(value: unknown, keepIncomplete = false): PrayerContentBlock[] {
     if (!Array.isArray(value)) return [];
 
     return value.flatMap((candidate, index): PrayerContentBlock[] => {
@@ -38,7 +38,7 @@ export function normalizeContentBlocks(value: unknown): PrayerContentBlock[] {
                 showSectionName: candidate.showSectionName !== false,
                 days: normalizeDynamicDays(candidate.days),
             };
-            return block.name || block.days.some((day) => day.title || day.body) ? [block] : [];
+            return keepIncomplete || block.name || block.days.some((day) => day.title || day.body) ? [block] : [];
         }
 
         if (candidate.type === 'image') {
@@ -49,7 +49,7 @@ export function normalizeContentBlocks(value: unknown): PrayerContentBlock[] {
                 imageUrl: text(candidate.imageUrl),
                 alt: text(candidate.alt),
             };
-            return block.imageUrl ? [block] : [];
+            return keepIncomplete || block.imageUrl ? [block] : [];
         }
 
         const block: PrayerContentBlock = {
@@ -58,16 +58,16 @@ export function normalizeContentBlocks(value: unknown): PrayerContentBlock[] {
             title: text(candidate.title),
             body: text(candidate.body),
         };
-        return block.title || block.body ? [block] : [];
+        return keepIncomplete || block.title || block.body ? [block] : [];
     });
 }
 
-export function parseContentBlocks(body: unknown): PrayerContentBlock[] {
+export function parseContentBlocks(body: unknown, keepIncomplete = false): PrayerContentBlock[] {
     if (typeof body !== 'string') return [];
 
     try {
         const value: unknown = JSON.parse(body);
-        return isPrayerContentEnvelope(value) ? normalizeContentBlocks(value.blocks) : [];
+        return isPrayerContentEnvelope(value) ? normalizeContentBlocks(value.blocks, keepIncomplete) : [];
     } catch {
         return [];
     }

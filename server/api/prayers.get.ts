@@ -5,6 +5,7 @@ interface PrayerListRow {
     title: string;
     user_id: string;
     visibility: string;
+    isDraft: number;
     show_title_in_thumbnail: number;
     preview: string;
     body: string;
@@ -37,7 +38,7 @@ export default defineEventHandler(async (event) => {
     // use KV to cache
     const prayers = await db.sql`
         SELECT
-            p.id, p.title, p.user_id, p.visibility, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
+            p.id, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
         FROM prayers p
         JOIN prayer_bodies pb
             ON pb.prayer_id = p.id
@@ -45,6 +46,7 @@ export default defineEventHandler(async (event) => {
             ON pp.prayer_id = p.id
             AND pp.user_id = ${session.user.uid}
         WHERE p.deleted_at IS NULL
+            AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id)
     `;
 
     if (!prayers.success) {
@@ -110,6 +112,7 @@ export default defineEventHandler(async (event) => {
 
         return {
             ...prayerSummary,
+            isDraft: Boolean(prayer.isDraft),
             isOwner: prayer.user_id === userId,
             showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,
             days: prayerDays.map((day) => ({

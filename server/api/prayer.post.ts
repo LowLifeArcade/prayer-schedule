@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
             title: prayer.title,
             body: prayer.serializedBody,
             visibility: prayer.visibility,
+            isDraft: Boolean(prayer.draftVisibility),
             showTitleInThumbnail: prayer.showTitleInThumbnail,
             days: prayer.days,
         };

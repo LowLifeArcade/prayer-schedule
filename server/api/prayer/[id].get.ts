@@ -22,6 +22,7 @@ export default defineEventHandler(async (event) => {
             AND pp.user_id = ${userId}
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
+            AND (p.draft_visibility IS NULL OR p.user_id = ${userId})
             AND (p.visibility = 'public' OR pp.user_id IS NOT NULL)
     `;
 
@@ -66,7 +67,8 @@ export default defineEventHandler(async (event) => {
 
     const selectedDayBody = selectedDay?.body || '';
     const selectedDayContentMode = selectedDay?.content_mode || 'static';
-    const composedBlocks = parseContentBlocks(prayerRow.body);
+    const isDraft = prayerRow.draft_visibility != null;
+    const composedBlocks = parseContentBlocks(prayerRow.body, isDraft);
     const usesLegacyStaticDayBody = selectedDay && selectedDayContentMode === 'static';
     const dynamicDayBody =
         selectedDay && selectedDayContentMode === 'dynamic' && selectedDayBody !== prayerRow.body && !composedBlocks.length
@@ -76,6 +78,7 @@ export default defineEventHandler(async (event) => {
 
     return {
         ...prayerRow,
+        isDraft,
         showTitleInThumbnail: prayerRow.show_title_in_thumbnail !== 0,
         body: composedBlocks.length
             ? selectedBlocks

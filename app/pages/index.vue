@@ -54,7 +54,8 @@
             :editor="editor"
             :saving="creatingPrayer"
             :error-message="createErrorMessage"
-            @submit="onAddPrayer"
+            @submit="onAddPrayer()"
+            @save-draft="onAddPrayer(true)"
             @cancel="requestCancelCreate"
             @back="requestCancelCreate"
             @home="requestCancelCreate"
@@ -116,7 +117,7 @@ watch(
     displayedPrayers,
     (items) => {
         if (loggedIn.value) {
-            prefetchPrayerDetails(items);
+            prefetchPrayerDetails(items.filter((item) => !item.isDraft));
         }
     },
     { immediate: true },
@@ -197,6 +198,10 @@ function getPrayerTileStyle(prayerId: string) {
 
 async function onPrayerClick(prayerId: string, dayNumber: number) {
     closeMenu();
+    if (displayedPrayers.value.find((item) => item.id === prayerId)?.isDraft) {
+        await router.push(`/prayer/${prayerId}/edit`);
+        return;
+    }
     const routeLocation = {
         name: 'prayer-prayerId',
         params: {
@@ -311,12 +316,12 @@ function onEdit(prayerId: string) {
     });
 }
 
-async function onAddPrayer() {
+async function onAddPrayer(isDraft = false) {
     if (creatingPrayer.value) return;
     creatingPrayer.value = true;
     createErrorMessage.value = '';
     try {
-        const payload = buildPrayerPayload();
+        const payload = { ...buildPrayerPayload(), isDraft };
         await $fetch('/api/prayer', {
             method: 'post',
             body: payload,
@@ -327,7 +332,7 @@ async function onAddPrayer() {
         refresh();
     } catch (error) {
         console.error({ error });
-        createErrorMessage.value = 'Could not create this prayer.';
+        createErrorMessage.value = isDraft ? 'Could not save this draft.' : 'Could not create this prayer.';
     } finally {
         creatingPrayer.value = false;
     }

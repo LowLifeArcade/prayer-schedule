@@ -9,6 +9,9 @@
                 <button type="button" class="bar-action" :disabled="saving" @click="emit('cancel')">
                     Cancel
                 </button>
+                <button v-if="creating" type="button" class="bar-action" :disabled="saving" aria-label="Save draft" @click="emit('saveDraft')">
+                    Save draft
+                </button>
                 <button type="submit" :form="formId" class="bar-action bar-save" :disabled="saving">
                     {{ saving ? busyLabel : creating ? 'Create' : 'Save' }}
                 </button>
@@ -25,7 +28,7 @@
             </div>
             <aside class="edit-panel" :aria-label="creating ? 'New prayer' : 'Editing prayer'">
                 <header class="edit-mode">
-                    <p>{{ creating ? 'Creating' : 'Editing' }}</p>
+                    <p>{{ creating ? (dates ? 'Draft' : 'Creating') : 'Editing' }}</p>
                     <h2>{{ editor.prayer.title || 'Untitled prayer' }}</h2>
                     <dl v-if="dates" class="edit-dates">
                         <div v-for="(timestamp, label) in dates" :key="label">
@@ -36,6 +39,9 @@
                             </dd>
                         </div>
                     </dl>
+                    <span v-if="creating && editor.prayer.isPublic" class="draft-note">
+                        Only you can see this draft until you select Create.
+                    </span>
                     <div class="edit-options">
                         <PrayerEditorOptions :editor="editor" />
                     </div>
@@ -44,6 +50,9 @@
                 <div class="btns">
                     <button type="submit" class="btn form" :disabled="saving">
                         {{ saving ? busyLabel : creating ? 'Create' : 'Save Changes' }}
+                    </button>
+                    <button v-if="creating" type="button" class="btn draft" :disabled="saving" @click="emit('saveDraft')">
+                        Save draft
                     </button>
                     <button type="button" class="btn cancel" :disabled="saving" @click="emit('cancel')">
                         Cancel
@@ -62,7 +71,7 @@ const { creating = false } = defineProps<{
     errorMessage: string;
     dates?: Record<string, number | null | undefined>;
 }>();
-const emit = defineEmits<{ submit: []; cancel: []; back: []; home: [] }>();
+const emit = defineEmits<{ submit: []; saveDraft: []; cancel: []; back: []; home: [] }>();
 const formId = useId();
 const busyLabel = computed(() => creating ? 'Creating…' : 'Saving…');
 </script>
@@ -83,6 +92,12 @@ const busyLabel = computed(() => creating ? 'Creating…' : 'Saving…');
         font-size: 1.5rem;
         font-weight: 700;
         color: var(--color-text);
+    }
+
+    .draft {
+        border: 1px solid var(--color-border-2);
+        background: var(--color-surface-2);
+        font-weight: 700;
     }
 
     .bar-save {
@@ -124,6 +139,11 @@ const busyLabel = computed(() => creating ? 'Creating…' : 'Saving…');
             margin: 0;
             font-weight: 600;
         }
+    }
+
+    .draft-note {
+        font-size: 1.5rem;
+        color: var(--color-text-muted);
     }
 
     .edit-options {

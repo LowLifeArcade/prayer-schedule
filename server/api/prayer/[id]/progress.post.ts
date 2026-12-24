@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
             AND pp.user_id = ${user.uid}
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
+            AND p.draft_visibility IS NULL
     `;
 
     if (!prayer.success || !prayer.rows?.[0]) {

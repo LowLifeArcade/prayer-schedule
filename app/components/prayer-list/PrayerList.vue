@@ -23,6 +23,18 @@
                 :class="{ 'is-opening': activePrayerTransitionId === String(item.id) }"
                 :style="getPrayerTileStyle(item.id)"
             >
+                <button
+                    v-if="item.isDraft"
+                    type="button"
+                    class="draft-badge"
+                    :aria-label="`Resume draft: ${item.title || 'Untitled prayer'}`"
+                    @click="onPrayerClick(item.id, item.currentDayNumber)"
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="m4 16 12-12a3 3 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
+                    </svg>
+                    Draft
+                </button>
                 <span
                     v-if="item.isPrayed"
                     class="prayed-badge"
@@ -40,13 +52,13 @@
                 />
                 <div
                     class="title"
-                    :class="{ 'title-hidden': item.showTitleInThumbnail === false }"
+                    :class="{ 'title-hidden': !item.isDraft && item.showTitleInThumbnail === false }"
                 >
                     <h3
-                        v-if="item.showTitleInThumbnail !== false"
+                        v-if="item.isDraft || item.showTitleInThumbnail !== false"
                         @click="onPrayerClick(item.id, item.currentDayNumber)"
                     >
-                        {{ item.title }}
+                        {{ item.title || 'Untitled prayer' }}
                     </h3>
                     <span class="ctx-menu-section">
                         <button
@@ -75,10 +87,10 @@
                                     @click.stop="onPrayerClick(item.id, item.currentDayNumber)"
                                     @keydown.enter.prevent.stop="onPrayerClick(item.id, item.currentDayNumber)"
                                 >
-                                    Open
+                                    {{ item.isDraft ? 'Resume draft' : 'Open' }}
                                 </li>
                                 <li
-                                    v-if="item.totalDays > 1"
+                                    v-if="!item.isDraft && item.totalDays > 1"
                                     role="menuitem"
                                     tabindex="0"
                                     @click.stop="openRestartPrayerConfirm(item)"
@@ -87,6 +99,7 @@
                                     Restart prayer
                                 </li>
                                 <li
+                                    v-if="!item.isDraft"
                                     role="menuitem"
                                     tabindex="0"
                                     @click.stop="onTogglePrayerProgress(item)"
@@ -95,7 +108,7 @@
                                     {{ getProgressMenuLabel(item) }}
                                 </li>
                                 <li
-                                    v-if="item.isOwner"
+                                    v-if="item.isOwner && !item.isDraft"
                                     role="menuitem"
                                     tabindex="0"
                                     @click.stop="onEdit(item.id)"
@@ -120,7 +133,7 @@
                     {{ item.currentDayPreview || item.preview }}
                 </p>
                 <div
-                    v-if="item.totalDays > 1"
+                    v-if="!item.isDraft && item.totalDays > 1"
                     class="day-picker"
                     @click.stop
                 >
