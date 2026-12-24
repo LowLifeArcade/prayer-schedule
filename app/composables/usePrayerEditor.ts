@@ -12,6 +12,7 @@ export function createEditorContentBlock(type: ContentBlockType = 'static', dayC
         id: `${Date.now()}-${Math.random()}`,
         type,
         name: '',
+        showSectionName: false,
         title: '',
         body: '',
         imageUrl: '',
@@ -57,7 +58,7 @@ export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
     return prayer.contentBlocks
         .filter((block) => prayer.isMultiDay || block.type !== 'dynamic')
         .map((block) => {
-            if (block.type === 'dynamic') return { id: block.id, type: block.type, name: block.name, days: block.days };
+            if (block.type === 'dynamic') return { id: block.id, type: block.type, name: block.name, showSectionName: block.showSectionName, days: block.days };
             if (block.type === 'image') {
                 return { id: block.id, type: block.type, title: block.title, imageUrl: block.imageUrl, alt: block.alt };
             }
@@ -132,6 +133,7 @@ export function usePrayerEditor() {
                 editorBlock.id = block.id;
                 if (block.type === 'dynamic') {
                     editorBlock.name = block.name;
+                    editorBlock.showSectionName = block.showSectionName ?? true;
                     editorBlock.days = block.days.map((day, index) => ({
                         dayNumber: day.dayNumber || index + 1,
                         title: day.title,

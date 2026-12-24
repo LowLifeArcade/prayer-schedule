@@ -7,11 +7,17 @@
         @keydown.esc="showPrayerActions = false"
     >
         <PrayerTopBar
-            :title="data?.title || 'Prayer'"
+            :title="readerTitle"
+            back-on-title
             searchable
+            :search-query="prayerSearchQuery"
+            :search-match-count="prayerSearchMatches.length"
+            :active-search-match="activeSearchMatch"
             :context-actions="contextActions"
             @back="onBack"
             @search="searchPrayerText"
+            @previous-search-match="movePrayerSearchMatch(-1)"
+            @next-search-match="movePrayerSearchMatch(1)"
             @context-action="onContextAction"
         />
 
@@ -19,7 +25,7 @@
             <section class="prayer-hero">
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
-                    <h1>{{ data?.title }}</h1>
+                    <h1>{{ readerTitle }}</h1>
                     <p
                         v-if="data?.totalDays > 1"
                         class="progress-note"
@@ -98,13 +104,6 @@
                 :class="{ 'from-prayer-tile': activePrayerTransitionId === String(prayerId) }"
                 :style="prayerCardStyle"
             >
-                <h2
-                    v-if="data?.selectedDayTitle"
-                    class="day-title"
-                >
-                    {{ data.selectedDayTitle }}
-                </h2>
-
                 <div
                     v-if="data?.selectedBlocks?.length"
                     class="prayer-content"
@@ -115,12 +114,14 @@
                         class="prayer-section"
                         :class="{ dynamic: block.type === 'dynamic' }"
                     >
-                        <h2
+                        <h2 v-if="block.name" class="section-name">{{ block.name }}</h2>
+                        <component
+                            :is="block.name ? 'h3' : 'h2'"
                             v-if="block.title"
                             class="section-title"
                         >
                             {{ block.title }}
-                        </h2>
+                        </component>
                         <img
                             v-if="block.type === 'image' && block.imageUrl"
                             class="content-image"
@@ -143,6 +144,14 @@
                 >
                     <p>{{ data.selectedDayBody }}</p>
                 </section>
+
+                <footer class="prayer-byline">
+                    <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
+                    <strong>{{ creatorName }}</strong>
+                    <time v-if="createdDate" :datetime="createdDate.toISOString()">
+                        {{ dateFormatter.format(createdDate) }}
+                    </time>
+                </footer>
             </article>
 
             <div
@@ -181,6 +190,8 @@
 </template>
 
 <script setup>
+import { formatPrayerTitle } from '~~/shared/prayer';
+
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext
 const route = useRoute();
@@ -200,6 +211,14 @@ const { data, pending, refresh } = useFetch(`/api/prayer/${prayerId}`, {
         return value;
     },
 });
+const creatorName = computed(() => data.value?.creatorName?.trim() || 'Anonymous');
+const creatorInitials = computed(() => {
+    const words = creatorName.value.split(/\s+/);
+    return [words[0], words.length > 1 ? words.at(-1) : ''].map(word => Array.from(word)[0]).join('').toUpperCase();
+});
+const dateFormatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const createdDate = computed(() => data.value?.created_at == null ? null : new Date(data.value.created_at * 1000));
+const readerTitle = computed(() => formatPrayerTitle(data.value?.title || 'Prayer', data.value?.selectedDayTitle));
 const selectedDayNumber = computed(() => Number(route.query.day || data.value?.selectedDayNumber || 1));
 
 const { loggedIn } = useUserSession();
@@ -208,7 +227,10 @@ const isEditing = computed(() => route.name === 'prayer-prayerId-edit');
 const previousPath = ref('');
 const showRestartConfirm = ref(false);
 const showPrayerActions = ref(false);
-const prayerSearchMatch = ref(null);
+const prayerSearchQuery = ref('');
+const prayerSearchMatches = ref([]);
+const prayerSearchElements = ref([]);
+const activeSearchMatchIndex = ref(-1);
 const prayerCardStyle = computed(() => ({
     viewTransitionName: activePrayerTransitionId.value === String(prayerId) ? toPrayerTransitionName(prayerId) : 'none',
 }));
@@ -240,6 +262,7 @@ const progressLabel = computed(() => {
 
     return `${completed} of ${total} days prayed`;
 });
+const activeSearchMatch = computed(() => activeSearchMatchIndex.value + 1);
 onMounted(() => {
     previousPath.value = String(window.history.state?.back || '');
 });
@@ -271,10 +294,10 @@ function searchPrayerText(query) {
         return;
     }
 
-    prayerSearchMatch.value?.classList.remove('prayer-search-match');
-    prayerSearchMatch.value = null;
+    prayerSearchQuery.value = query;
+    clearPrayerSearchMatches();
 
-    const root = document.querySelector('.prayer-content, .prayer-body');
+    const root = document.querySelector('.prayer-shell');
 
     if (!query.trim()) {
         return;
@@ -285,22 +308,101 @@ function searchPrayerText(query) {
     }
 
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.textContent?.trim() || node.parentElement?.closest('button, a, input, textarea, select, nav, .prayer-byline, .prayer-completion, .actions')) {
+                return NodeFilter.FILTER_REJECT;
+            }
+
+            return NodeFilter.FILTER_ACCEPT;
+        },
+    });
     let textNode = walker.nextNode();
+    const matches = [];
+    const matchedElements = new Set();
 
     while (textNode) {
         const text = textNode.textContent || '';
-        if (text.toLocaleLowerCase().includes(normalizedQuery)) {
-            const matchElement = textNode.parentElement;
+        const normalizedText = text.toLocaleLowerCase();
+        let searchFrom = 0;
+        let matchIndex = normalizedText.indexOf(normalizedQuery, searchFrom);
 
-            matchElement?.classList.add('prayer-search-match');
-            prayerSearchMatch.value = matchElement;
-            matchElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            return;
+        while (matchIndex >= 0) {
+            const range = document.createRange();
+            range.setStart(textNode, matchIndex);
+            range.setEnd(textNode, matchIndex + normalizedQuery.length);
+            const matchElement = textNode.parentElement?.closest('p, h1, h2, h3, h4, li, blockquote') || textNode.parentElement;
+
+            matches.push({ range, element: matchElement });
+            if (matchElement) {
+                matchedElements.add(matchElement);
+            }
+
+            searchFrom = matchIndex + Math.max(normalizedQuery.length, 1);
+            matchIndex = normalizedText.indexOf(normalizedQuery, searchFrom);
         }
 
         textNode = walker.nextNode();
     }
+
+    prayerSearchMatches.value = matches;
+    prayerSearchElements.value = [...matchedElements];
+    activeSearchMatchIndex.value = matches.length ? 0 : -1;
+    updatePrayerSearchHighlight();
+    scrollToPrayerSearchMatch();
+}
+
+function clearPrayerSearchMatches() {
+    if (import.meta.client && window.CSS?.highlights) {
+        window.CSS.highlights.delete('prayer-search-matches');
+        window.CSS.highlights.delete('prayer-search-active');
+    }
+
+    prayerSearchElements.value.forEach((element) => {
+        element.classList.remove('prayer-search-match', 'prayer-search-active');
+    });
+    prayerSearchMatches.value = [];
+    prayerSearchElements.value = [];
+    activeSearchMatchIndex.value = -1;
+}
+
+function updatePrayerSearchHighlight() {
+    const ranges = prayerSearchMatches.value.map((match) => match.range);
+
+    if (window.CSS?.highlights && typeof Highlight !== 'undefined') {
+        window.CSS.highlights.delete('prayer-search-matches');
+        window.CSS.highlights.delete('prayer-search-active');
+
+        if (ranges.length) {
+            window.CSS.highlights.set('prayer-search-matches', new Highlight(...ranges));
+            window.CSS.highlights.set('prayer-search-active', new Highlight(ranges[activeSearchMatchIndex.value]));
+        }
+
+        return;
+    }
+
+    prayerSearchElements.value.forEach((element) => {
+        element.classList.add('prayer-search-match');
+        element.classList.remove('prayer-search-active');
+    });
+    prayerSearchMatches.value[activeSearchMatchIndex.value]?.element?.classList.add('prayer-search-active');
+}
+
+function scrollToPrayerSearchMatch() {
+    const match = prayerSearchMatches.value[activeSearchMatchIndex.value];
+    match?.element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function movePrayerSearchMatch(direction) {
+    const totalMatches = prayerSearchMatches.value.length;
+
+    if (!totalMatches) {
+        return;
+    }
+
+    activeSearchMatchIndex.value = (activeSearchMatchIndex.value + direction + totalMatches) % totalMatches;
+    updatePrayerSearchHighlight();
+    scrollToPrayerSearchMatch();
 }
 
 async function onDayChange(dayNumber) {
@@ -479,7 +581,7 @@ async function onRestart() {
         font-weight: 800;
     }
 
-    .day-title {
+    .section-name {
         max-width: 68rem;
         font-size: 4.8rem;
         line-height: 1;
@@ -584,6 +686,39 @@ async function onRestart() {
         }
     }
 
+    .prayer-byline {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-top: 3.2rem;
+        padding-top: 1.6rem;
+        border-top: 1px solid var(--color-border);
+        font-size: 1.4rem;
+
+        strong {
+            overflow-wrap: anywhere;
+        }
+
+        time {
+            margin-left: auto;
+            color: var(--color-text-muted);
+            white-space: nowrap;
+        }
+    }
+
+    .creator-icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 3.2rem;
+        height: 3.2rem;
+        border-radius: 50%;
+        background: var(--color-text);
+        color: var(--color-text-alt);
+        font-size: 1.2rem;
+        font-weight: 800;
+    }
+
     .prayer-content {
         display: grid;
         gap: 2.2rem;
@@ -617,6 +752,11 @@ async function onRestart() {
         border-radius: 0.2rem;
         background: color-mix(in srgb, var(--color-text) 12%, transparent);
         box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--color-text) 12%, transparent);
+    }
+
+    .prayer-search-active {
+        outline: 2px solid var(--color-text);
+        outline-offset: 0.3rem;
     }
 
     .day-content {
@@ -673,6 +813,25 @@ async function onRestart() {
         }
     }
 
+    @media (width < 720px) {
+        background: var(--color-surface);
+
+        .compact-header {
+            background: var(--color-surface);
+        }
+
+        .prayer-shell {
+            padding-inline: 2rem;
+        }
+
+        .prayer-card {
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+    }
+
     @media (width < 560px) {
         .prayer-shell {
             gap: 1.8rem;
@@ -683,16 +842,12 @@ async function onRestart() {
             font-size: 4.4rem;
         }
 
-        .day-title {
+        .section-name {
             font-size: 3.4rem;
         }
 
         .section-title {
             font-size: 2.8rem;
-        }
-
-        .prayer-card {
-            padding: 2.2rem;
         }
 
         .prayer-body,
@@ -715,6 +870,15 @@ async function onRestart() {
             display: block;
         }
     }
+}
+
+::highlight(prayer-search-matches) {
+    background-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+::highlight(prayer-search-active) {
+    background-color: var(--color-text);
+    color: var(--color-text-alt);
 }
 
 @keyframes prayer-card-expand {

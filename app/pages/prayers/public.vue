@@ -110,7 +110,7 @@
                 class="prayer-reader"
             >
                 <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
-                <h2>{{ selectedPrayer.title }}</h2>
+                <h2>{{ previewTitle }}</h2>
                 <PublicPrayerContent
                     :title="selectedPrayer.title"
                     :total-days="selectedPrayer.totalDays"
@@ -157,7 +157,7 @@
 
             <SlideUpPanel
                 :open="mobilePreviewOpen && Boolean(selectedPrayer)"
-                :label="selectedPrayer?.title || 'Prayer preview'"
+                :label="previewTitle"
                 panel-class="prayer-preview-panel"
                 @close="mobilePreviewOpen = false"
             >
@@ -207,6 +207,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
+import { formatPrayerTitle } from '~~/shared/prayer';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
 const route = useRoute();
@@ -227,6 +228,7 @@ const openMenuTrigger = ref<HTMLButtonElement | null>(null);
 const selectedPreviewDay = ref<number | null>(null);
 const restoredPreviewId = ref<string | null>(null);
 const selectedPrayerDetail = ref<PrayerPreviewDetail | null>(null);
+const previewTitle = computed(() => formatPrayerTitle(selectedPrayer.value?.title || 'Prayer preview', selectedPrayerDetail.value?.selectedDayTitle));
 const previewPending = ref(false);
 const previewFailed = ref(false);
 

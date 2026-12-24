@@ -18,6 +18,7 @@ export interface PrayerDynamicContentBlock {
     id: string;
     type: 'dynamic';
     name: string;
+    showSectionName?: boolean;
     days: PrayerDynamicContentDay[];
 }
 
@@ -74,6 +75,7 @@ export interface PrayerEditorContentBlock {
     id: string;
     type: PrayerContentBlock['type'];
     name: string;
+    showSectionName: boolean;
     title: string;
     body: string;
     imageUrl: string;

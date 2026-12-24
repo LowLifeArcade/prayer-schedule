@@ -267,6 +267,11 @@
                         type="text"
                         placeholder="Dynamic section name"
                     />
+                    <label v-if="block.type === 'dynamic'" class="toggle-row">
+                        <span>Show section name</span>
+                        <input v-model="block.showSectionName" type="checkbox" />
+                        <span class="toggle-track"></span>
+                    </label>
                     <textarea
                         v-if="block.type === 'static'"
                         v-model="block.body"

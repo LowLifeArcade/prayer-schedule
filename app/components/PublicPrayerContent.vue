@@ -46,13 +46,6 @@
                 />
             </figure>
 
-            <h3
-                v-if="detail.selectedDayTitle"
-                class="public-prayer-content__day-title"
-            >
-                {{ detail.selectedDayTitle }}
-            </h3>
-
             <div
                 v-if="detail.selectedBlocks.length"
                 class="public-prayer-content__blocks"
@@ -63,7 +56,8 @@
                     class="public-prayer-content__block"
                     :class="{ dynamic: block.type === 'dynamic' }"
                 >
-                    <h4 v-if="block.title">{{ block.title }}</h4>
+                    <h3 v-if="block.name">{{ block.name }}</h3>
+                    <component :is="block.name ? 'h4' : 'h3'" v-if="block.title">{{ block.title }}</component>
                     <img
                         v-if="block.type === 'image' && block.imageUrl"
                         class="public-prayer-content__image"
@@ -166,7 +160,7 @@ const dayNumbers = computed(() => Array.from({ length: props.totalDays }, (_, in
     object-fit: contain;
 }
 
-.public-prayer-content__day-title,
+.public-prayer-content__block h3,
 .public-prayer-content__block h4 {
     margin: 0;
 }

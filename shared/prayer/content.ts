@@ -35,6 +35,7 @@ export function normalizeContentBlocks(value: unknown): PrayerContentBlock[] {
                 id,
                 type: 'dynamic',
                 name: text(candidate.name) || text(candidate.title),
+                showSectionName: candidate.showSectionName !== false,
                 days: normalizeDynamicDays(candidate.days),
             };
             return block.name || block.days.some((day) => day.title || day.body) ? [block] : [];
@@ -77,12 +78,17 @@ export function serializeContentBlocks(blocks: PrayerContentBlock[]): string {
     return JSON.stringify(envelope);
 }
 
+export function formatPrayerTitle(title: string, dayTitle?: string | null): string {
+    return dayTitle?.trim() ? `${title} — ${dayTitle.trim()}` : title;
+}
+
 export function renderContentBlocks(blocks: PrayerContentBlock[], dayNumber: number): string {
     return blocks
         .map((block) => {
             if (block.type === 'dynamic') {
                 const day = block.days.find((item) => item.dayNumber === dayNumber);
-                return [day?.title, day?.body].filter(Boolean).join('\n');
+                if (!day?.title && !day?.body) return '';
+                return [block.showSectionName === false ? '' : block.name, day.title, day.body].filter(Boolean).join('\n');
             }
             if (block.type === 'image') return block.title || block.alt;
             return [block.title, block.body].filter(Boolean).join('\n');
@@ -95,7 +101,7 @@ export function renderSelectedBlocks(blocks: PrayerContentBlock[], dayNumber: nu
     return blocks.flatMap((block): SelectedPrayerContentBlock[] => {
         if (block.type === 'dynamic') {
             const day = block.days.find((item) => item.dayNumber === dayNumber);
-            const selected = { id: block.id, type: block.type, name: block.name, title: day?.title || '', body: day?.body || '' };
+            const selected = { id: block.id, type: block.type, name: block.showSectionName === false ? '' : block.name, title: day?.title || '', body: day?.body || '' };
             return selected.title || selected.body ? [selected] : [];
         }
         if (block.type === 'image') {

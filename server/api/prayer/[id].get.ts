@@ -12,10 +12,11 @@ export default defineEventHandler(async (event) => {
     const userId = user?.uid ?? null;
 
     const prayer = await db.sql`
-        SELECT p.*, pb.body, pp.user_id AS added_user_id
+        SELECT p.*, u.name AS creatorName, pb.body, pp.user_id AS added_user_id
         FROM prayers as p
         JOIN prayer_bodies as pb
             ON p.id = pb.prayer_id
+        LEFT JOIN users u ON u.uid = p.user_id
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
             AND pp.user_id = ${userId}

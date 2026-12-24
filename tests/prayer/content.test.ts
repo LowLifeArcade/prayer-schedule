@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    formatPrayerTitle,
     getFirstContentImageUrl,
     getReadablePreview,
     normalizeContentBlocks,
@@ -25,9 +26,30 @@ describe('prayer content', () => {
 
     it('renders the selected day consistently', () => {
         const blocks = normalizeContentBlocks(input);
-        expect(renderContentBlocks(blocks, 2)).toBe('Opening\nIn the name of the Father\n\nSecond day\nPray with hope\n\nOur Lady');
+        expect(renderContentBlocks(blocks, 2)).toBe('Opening\nIn the name of the Father\n\nDaily prayer\nSecond day\nPray with hope\n\nOur Lady');
         expect(renderSelectedBlocks(blocks, 2)).toHaveLength(3);
         expect(getReadablePreview(serializeContentBlocks(blocks), 'fallback')).toContain('Opening');
+    });
+
+    it('appends only a populated day title to the prayer title', () => {
+        expect(formatPrayerTitle('Novena', 'Hope')).toBe('Novena — Hope');
+        expect(formatPrayerTitle('Novena', '  ')).toBe('Novena');
+        expect(formatPrayerTitle('Novena', null)).toBe('Novena');
+    });
+
+    it('keeps the dynamic name when the daily section title is omitted', () => {
+        const blocks = normalizeContentBlocks([{ type: 'dynamic', name: 'Intention', days: [{ dayNumber: 1, body: 'For peace' }] }]);
+        expect(renderSelectedBlocks(blocks, 1)[0]).toMatchObject({ name: 'Intention', title: '', body: 'For peace' });
+        expect(renderContentBlocks(blocks, 1)).toBe('Intention\nFor peace');
+        expect(renderContentBlocks(blocks, 2)).toBe('');
+    });
+
+    it('preserves hidden names for editing but omits them from the reader and preview', () => {
+        const blocks = normalizeContentBlocks([{ ...input[1], showSectionName: false }]);
+        const saved = parseContentBlocks(serializeContentBlocks(blocks));
+        expect(saved[0]).toMatchObject({ name: 'Daily prayer', showSectionName: false });
+        expect(renderSelectedBlocks(saved, 2)[0]).toMatchObject({ name: '', title: 'Second day' });
+        expect(renderContentBlocks(saved, 2)).toBe('Second day\nPray with hope');
     });
 
     it('finds images in blocks, markdown, and HTML', () => {

@@ -10,10 +10,12 @@
                     v-if="showBack"
                     type="button"
                     class="back-link"
+                    aria-label="Back"
                     @click="emit('back')"
                 >
                     <span aria-hidden="true">←</span>
                     <span>Back</span>
+                    <span v-if="props.backOnTitle" class="desktop-context">{{ title }}</span>
                 </button>
                 <NuxtLink
                     v-else
@@ -23,7 +25,7 @@
                     Prayer Schedule
                 </NuxtLink>
                 <span
-                    v-if="showBack"
+                    v-if="showBack && !props.backOnTitle"
                     class="desktop-context"
                 >{{ title }}</span>
             </div>
@@ -64,12 +66,14 @@
                         v-if="showBack"
                         type="button"
                         class="back-link"
+                        aria-label="Back"
                         @click="emit('back')"
                     >
                         <span aria-hidden="true">←</span>
+                        <span v-if="props.backOnTitle" class="context-title">{{ title }}</span>
                     </button>
                     <template v-if="active === 'context'">
-                        <span class="context-title">{{ title }}</span>
+                        <span v-if="!props.backOnTitle" class="context-title">{{ title }}</span>
                     </template>
                     <nav
                         v-else
@@ -114,7 +118,7 @@
                 </div>
             </div>
 
-            <label
+            <div
                 v-if="searchOpen && searchable"
                 class="search-field search-popout"
             >
@@ -129,8 +133,32 @@
                     placeholder="Search prayers"
                     aria-label="Search prayers"
                     @input="emit('search', ($event.target as HTMLInputElement).value)"
+                    @keydown="onSearchKeydown"
                 />
-            </label>
+                <div
+                    v-if="showSearchResults && searchQuery.trim()"
+                    class="search-result-nav"
+                    aria-live="polite"
+                >
+                    <span>{{ searchMatchCount ? `${activeSearchMatch} of ${searchMatchCount}` : 'No matches' }}</span>
+                    <button
+                        type="button"
+                        aria-label="Previous match"
+                        title="Previous match (Shift+Enter)"
+                        :disabled="!searchMatchCount"
+                        @mousedown.prevent
+                        @click="emit('previousSearchMatch')"
+                    >↑</button>
+                    <button
+                        type="button"
+                        aria-label="Next match"
+                        title="Next match (Enter)"
+                        :disabled="!searchMatchCount"
+                        @mousedown.prevent
+                        @click="emit('nextSearchMatch')"
+                    >↓</button>
+                </div>
+            </div>
         </header>
 
         <div
@@ -238,22 +266,42 @@ const props = withDefaults(defineProps<{
     title?: string;
     searchable?: boolean;
     searchQuery?: string;
+    showSearchResults?: boolean;
+    searchMatchCount?: number;
+    activeSearchMatch?: number;
     showMarkAllNotPrayed?: boolean;
     showBack?: boolean;
+    backOnTitle?: boolean;
     contextActions?: Array<{ id: string; label: string }>;
 }>(), {
     active: 'home',
     title: 'Prayer Schedule',
     searchable: false,
     searchQuery: '',
+    showSearchResults: false,
+    searchMatchCount: 0,
+    activeSearchMatch: 0,
     showMarkAllNotPrayed: false,
     showBack: false,
     contextActions: () => [],
 });
-const { active, title, searchable, searchQuery, showMarkAllNotPrayed, showBack, contextActions } = toRefs(props);
+const {
+    active,
+    title,
+    searchable,
+    searchQuery,
+    showSearchResults,
+    searchMatchCount,
+    activeSearchMatch,
+    showMarkAllNotPrayed,
+    showBack,
+    contextActions,
+} = toRefs(props);
 
 const emit = defineEmits<{
     search: [query: string];
+    previousSearchMatch: [];
+    nextSearchMatch: [];
     back: [];
     markAllNotPrayed: [];
     contextAction: [id: string];
@@ -311,6 +359,19 @@ async function toggleSearch() {
 function clearSearch() {
     searchOpen.value = false;
     emit('search', '');
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+    if (!props.showSearchResults || event.key !== 'Enter') {
+        return;
+    }
+
+    event.preventDefault();
+    if (event.shiftKey) {
+        emit('previousSearchMatch');
+    } else {
+        emit('nextSearchMatch');
+    }
 }
 
 function onDocumentClick(event: MouseEvent) {
@@ -384,6 +445,7 @@ watch(searchable, (isSearchable) => {
 }
 
 .context-title {
+    color: var(--color-text);
     overflow: hidden;
     font-size: 1.8rem;
     font-weight: 800;
@@ -455,6 +517,39 @@ watch(searchable, (isSearchable) => {
     border: 1px solid var(--color-border-2);
     border-radius: 1rem;
     background: var(--color-surface);
+}
+
+.search-result-nav {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--color-text-muted);
+    font-size: 1.2rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.search-result-nav button {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    place-items: center;
+    border-radius: 0.6rem;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+    font-size: 1.8rem;
+}
+
+.search-result-nav button:hover,
+.search-result-nav button:focus-visible {
+    background: var(--color-surface-2);
+}
+
+.search-result-nav button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
 }
 
 .search-popout {
@@ -602,7 +697,8 @@ watch(searchable, (isSearchable) => {
 
 .back-link {
     display: inline-flex;
-    flex: none;
+    min-width: 0;
+    cursor: pointer;
     align-items: center;
     gap: 0.7rem;
     min-height: 3.8rem;
@@ -645,6 +741,10 @@ watch(searchable, (isSearchable) => {
         font-size: 2rem;
         font-weight: 900;
         white-space: nowrap;
+    }
+
+    .back-link .desktop-context {
+        margin-left: 1.4rem;
     }
 
     .desktop-context {
