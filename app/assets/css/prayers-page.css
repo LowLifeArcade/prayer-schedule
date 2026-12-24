@@ -205,7 +205,8 @@
             width: min(34rem, 82%);
             padding: 2rem;
             border: 1px solid var(--color-border);
-            border-radius: 0.8rem;
+            border-radius: var(--card-radius, 0.8rem);
+            corner-shape: var(--surface-corner);
             background:
                 linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 92%, #ffffff), var(--color-surface)),
                 var(--color-surface);
@@ -325,7 +326,8 @@
             min-height: 28rem;
             padding: 2rem;
             border: 1px solid var(--color-border);
-            border-radius: 0.8rem;
+            border-radius: var(--card-radius, 0.8rem);
+            corner-shape: var(--surface-corner);
             background: var(--color-surface);
             transition:
                 transform 180ms ease,
@@ -381,7 +383,8 @@
                 gap: 1.6rem;
                 padding: 1.7rem;
                 border: 1px solid var(--color-border);
-                border-radius: 0.8rem;
+                border-radius: var(--panel-radius, 0.8rem);
+                corner-shape: var(--surface-corner);
                 background: var(--color-surface);
                 transition:
                     transform 180ms ease,
@@ -415,7 +418,8 @@
             align-items: start;
             padding: 4rem;
             border: 1px solid var(--color-border);
-            border-radius: 0.8rem;
+            border-radius: var(--card-radius, 0.8rem);
+            corner-shape: var(--surface-corner);
             background:
                 linear-gradient(135deg, color-mix(in srgb, var(--color-surface) 92%, #b63b31), var(--color-surface)),
                 var(--color-surface);
@@ -557,7 +561,73 @@
             }
         }
 
-        .prayer-list-shell {
+    .prayer-list-tools {
+        display: none;
+
+        @media (width >= 1400px) {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2rem;
+            margin-bottom: 2rem;
+            font-size: 1.6rem;
+            color: var(--color-text-muted);
+
+            svg {
+                width: 2rem;
+                height: 2rem;
+                fill: none;
+                stroke: currentColor;
+                stroke-width: 1.8;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+
+            .list-search,
+            button {
+                display: flex;
+                align-items: center;
+                gap: 1rem;
+                min-height: 4.8rem;
+                padding-inline: 1.6rem;
+                border: 1px solid var(--color-border-2);
+                border-radius: 1rem;
+                background: var(--color-surface);
+            }
+
+            .list-search {
+                width: min(36rem, 50%);
+
+                &:focus-within {
+                    outline: 2px solid var(--color-text);
+                }
+
+                input {
+                    flex: 1;
+                    border: 0;
+                    background: transparent;
+                    outline: none;
+                    color: var(--color-text);
+                }
+            }
+
+            button {
+                font-weight: 700;
+
+                &:disabled {
+                    color: var(--color-text-muted);
+                    cursor: default;
+                    background: transparent;
+                }
+
+                &:enabled:hover {
+                    border-color: currentColor;
+                }
+            }
+        }
+    }
+
+    .prayer-list-shell {
         display: grid;
         gap: 1rem;
     }
@@ -589,7 +659,8 @@
     }
 
     .ctx-menu {
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         position: absolute;
         top: calc(100% + 0.6rem);
         right: 0;
@@ -646,10 +717,12 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .prayer {
+        .prayer,
+        .add-prayer {
             padding: 2rem;
             min-height: 200px;
-            border-radius: 1.3rem;
+            border-radius: var(--card-radius, 1.3rem);
+            corner-shape: var(--surface-corner);
         }
 
         .prayer {
@@ -702,7 +775,8 @@
                 width: 100%;
                 aspect-ratio: 4 / 3;
                 object-fit: cover;
-                border-radius: 0.8rem;
+                border-radius: var(--panel-radius, 0.8rem);
+                corner-shape: var(--surface-corner);
                 margin-bottom: 0.5rem;
             }
 
@@ -755,7 +829,8 @@
                     }
 
                     .ctx-menu {
-                        border-radius: 0.8rem;
+                        border-radius: var(--panel-radius, 0.8rem);
+                        corner-shape: var(--surface-corner);
                         position: absolute;
                         top: calc(100% + 0.6rem);
                         right: 0;
@@ -867,19 +942,29 @@
 
     }
 
+    .add-prayer-slot {
+        order: 1;
+    }
+
     .add-prayer {
         display: grid;
-        place-items: center;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
         width: 100%;
-        min-height: 100px;
-        padding: 2rem;
-        border-radius: 1.3rem;
-        background-color: var(--color-surface-2);
-        transition: filter 200ms ease-in-out;
-        margin-bottom: 2rem;
+        height: 100%;
+        border: 2px dashed var(--color-border-2);
+        background: transparent;
+        color: var(--color-text-muted);
+        font-size: 1.7rem;
+        font-weight: 700;
+        transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 
-        &:hover {
-            filter: brightness(1.5);
+        &:hover,
+        &:focus-visible {
+            border-color: currentColor;
+            color: var(--color-text);
+            background: var(--color-surface);
         }
     }
 
@@ -912,6 +997,7 @@
             padding: 1.4rem 1.6rem;
             border: 1px solid var(--color-border-2);
             border-radius: 0.8rem;
+            corner-shape: var(--surface-corner);
             background: var(--color-surface);
             cursor: pointer;
 
@@ -1056,7 +1142,8 @@
             display: block;
             width: 100%;
             max-height: 28rem;
-            border-radius: 0.8rem;
+            border-radius: var(--panel-radius, 0.8rem);
+            corner-shape: var(--surface-corner);
             object-fit: contain;
             background: var(--color-surface-2);
         }
@@ -1096,7 +1183,8 @@
             gap: 1rem;
             padding: 1.6rem;
             border: 2px dashed var(--color-border-2);
-            border-radius: 0.8rem;
+            border-radius: var(--panel-radius, 0.8rem);
+            corner-shape: var(--surface-corner);
             background: transparent;
 
             textarea {
@@ -1143,7 +1231,8 @@
             gap: 1.4rem;
             padding: 2rem;
             border: 1px solid var(--color-border-2);
-            border-radius: 1.2rem;
+            border-radius: var(--panel-radius, 1.2rem);
+            corner-shape: var(--surface-corner);
             background: var(--color-surface);
         }
 
@@ -1431,6 +1520,7 @@
     padding: 2.3rem;
     border: 1px solid color-mix(in srgb, var(--color-border-2) 72%, transparent);
     border-radius: 2.8rem;
+    corner-shape: var(--surface-corner);
     background: color-mix(in srgb, var(--color-surface) 94%, #fff);
     box-shadow: 0 4rem 9rem rgba(30, 20, 18, 0.2);
     transform: rotate(-2deg);
@@ -1478,6 +1568,7 @@
     gap: 1.8rem;
     padding: 2rem;
     border-radius: 2rem;
+    corner-shape: var(--surface-corner);
     background: var(--home-red-deep);
     color: #fff;
 }
@@ -1563,6 +1654,7 @@
     padding: 1.5rem;
     border: 1px solid var(--color-border);
     border-radius: 1.8rem;
+    corner-shape: var(--surface-corner);
     background: color-mix(in srgb, var(--color-bg) 66%, var(--color-surface));
 }
 
@@ -1595,6 +1687,7 @@
     width: 21rem;
     padding: 1.6rem;
     border-radius: 1.6rem;
+    corner-shape: var(--surface-corner);
     transform: rotate(4deg);
 }
 
@@ -1703,6 +1796,7 @@
     padding: 2.6rem;
     border: 1px solid var(--color-border);
     border-radius: 2.2rem;
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
     overflow: hidden;
     transition: transform 180ms ease, box-shadow 180ms ease;
@@ -1798,6 +1892,7 @@
 .v-prayers .home-v2__flow-card,
 .v-prayers .home-v2__flow blockquote {
     border-radius: 2.4rem;
+    corner-shape: var(--surface-corner);
 }
 
 .v-prayers .home-v2__flow-card {
@@ -1898,6 +1993,7 @@
     gap: 4rem;
     padding: clamp(3.5rem, 7vw, 8rem);
     border-radius: 2.8rem;
+    corner-shape: var(--surface-corner);
     background: var(--home-red);
     color: #fff;
 }

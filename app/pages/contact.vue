@@ -25,7 +25,8 @@
     margin: 5rem auto;
     padding: clamp(2rem, 5vw, 5rem);
     border: 1px solid var(--color-border);
-    border-radius: 1.2rem;
+    border-radius: var(--card-radius, 1.2rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
 }
 

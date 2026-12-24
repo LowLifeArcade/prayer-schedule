@@ -442,7 +442,8 @@ function editPrayerLocation(prayerId: string) {
     .prayer-reader,
     .empty-state {
         border: 1px solid var(--color-border);
-        border-radius: 0.8rem;
+        border-radius: var(--card-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface);
     }
 
@@ -511,7 +512,8 @@ function editPrayerLocation(prayerId: string) {
         min-width: 18rem;
         padding: 0.6rem;
         border: 1px solid var(--color-border-2);
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface-2);
         box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
     }

@@ -214,6 +214,85 @@ test.describe('authenticated prayer UI', () => {
         expect(overflow).toBeLessThanOrEqual(1);
     });
 
+    test('keeps Add prayer in the grid and exposes list tools on desktop', async ({ page, context }) => {
+        await createPrayer(context.request, { title: 'Morning offering' });
+        await createPrayer(context.request, { title: 'Evening prayer' });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/');
+        await waitForHydration(page);
+        const grid = page.locator('.prayers');
+        const add = grid.getByRole('button', { name: 'Add prayer' });
+        const tools = page.getByRole('group', { name: 'Prayer list tools' });
+        const reset = tools.getByRole('button', { name: 'Mark all not prayed' });
+        const search = tools.getByRole('searchbox');
+        await expect(add).toBeVisible();
+        await expect(add).toHaveCSS('border-style', 'dashed');
+        const last = (await grid.locator('.prayer').last().boundingBox())!;
+        const tile = (await add.boundingBox())!;
+        expect(tile.x).toBeGreaterThan(last.x);
+        expect(tile.y).toBeCloseTo(last.y);
+        expect(tile.width).toBeCloseTo(last.width, 0);
+        await expect(reset).toBeDisabled();
+        await grid.getByRole('button', { name: 'Prayer actions' }).first().click();
+        await page.getByRole('menuitem', { name: 'Mark prayed' }).click();
+        await expect(reset).toBeEnabled();
+        await reset.click();
+        await expect(grid.locator('.prayed-badge')).toHaveCount(0);
+        await search.fill('Morning');
+        await expect(grid.locator('.prayer')).toHaveCount(1);
+        await search.clear();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(tools).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Open prayer actions' })).toBeVisible();
+        await add.click();
+        await expect(page.getByRole('button', { name: 'Create' })).toBeVisible();
+    });
+
+    test('desktop public logo animates on press and links to the prayer list', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/prayers/public');
+        await waitForHydration(page);
+        const logo = page.locator('.desktop-header .logo');
+        await expect(logo).toHaveText('Public Prayers');
+        await expect(logo).toHaveCSS('background-color', 'rgb(178, 34, 34)');
+        const header = page.locator('.desktop-header');
+        const centerY = async (selector: string) => header.locator(selector).evaluate((element) => {
+            const { top, height } = element.getBoundingClientRect();
+            return top + height / 2;
+        });
+        const logoCenter = await centerY('.logo');
+        expect(await centerY('.desktop-links')).toBeCloseTo(logoCenter, 0);
+        expect(await centerY('.desktop-account-trigger')).toBeCloseTo(logoCenter, 0);
+        expect((await logo.boundingBox())!.y).toBeGreaterThan(20);
+        await logo.hover();
+        await page.mouse.down();
+        await expect(logo).toHaveCSS('transform', 'matrix(0.9, 0, 0, 0.9, 0, 0)');
+        await page.mouse.up();
+        await expect(page).toHaveURL('/');
+        await expect(logo).toHaveText('Prayer List');
+    });
+
+    test('desktop Home returns from the reader and protects unsaved edits', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const home = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home' });
+        for (const suffix of ['', '/edit']) {
+            await page.goto(`/prayer/${prayer.id}${suffix}`);
+            await waitForHydration(page);
+            await home.click();
+            await expect(page).toHaveURL('/');
+        }
+        await page.goto(`/prayer/${prayer.id}/edit`);
+        await waitForHydration(page);
+        await page.locator('input[name="title"]').fill('Unsaved title');
+        await home.click();
+        await page.getByRole('button', { name: 'Keep editing' }).click();
+        await expect(page.locator('input[name="title"]')).toHaveValue('Unsaved title');
+        await home.click();
+        await page.getByRole('button', { name: 'Discard' }).click();
+        await expect(page).toHaveURL('/');
+    });
+
     for (const width of [390, 1440]) {
         test(`returns to the prayer list from the top bar title and arrow at ${width}px`, async ({ page, context }) => {
             const prayer = await createPrayer(context.request, { title: 'Prayer of Hope' });
@@ -227,6 +306,105 @@ test.describe('authenticated prayer UI', () => {
             }
         });
     }
+
+    test('enables and removes a thumbnail independently for each day', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request, {
+            days: [
+                { dayNumber: 1, body: 'First', thumbnailImageUrl: 'https://example.com/first.jpg' },
+                { dayNumber: 2, body: 'Second' },
+            ],
+        });
+        await page.setViewportSize({ width: 390, height: 844 });
+        const edit = async () => {
+            await page.goto(`/prayer/${prayer.id}/edit`);
+            await waitForHydration(page);
+        };
+        await edit();
+        const days = page.locator('.day-detail');
+        const first = days.nth(0);
+        const second = days.nth(1);
+        const thumbnail = 'Thumbnail image URL';
+        await expect(first.getByPlaceholder(thumbnail)).toHaveValue('https://example.com/first.jpg');
+        await expect(second.getByPlaceholder(thumbnail)).toHaveCount(0);
+        await first.getByText('Use day thumbnail').click();
+        await expect(first.getByText('Drop or choose thumbnail image')).toHaveCount(0);
+        await expect(first.getByPlaceholder('Description image URL')).toBeVisible();
+        await second.getByText('Use day thumbnail').click();
+        await second.getByPlaceholder(thumbnail).fill('https://example.com/second.jpg');
+        await page.locator('.compact-header').getByText('Save', { exact: true }).click();
+        await expect(page).toHaveURL(`/prayer/${prayer.id}`);
+        await edit();
+        await expect(first.getByPlaceholder(thumbnail)).toHaveCount(0);
+        await expect(second.getByPlaceholder(thumbnail)).toHaveValue('https://example.com/second.jpg');
+    });
+
+    test('keeps mobile content blocks and days unboxed in both prayer forms', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request);
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const path of ['/', `/prayer/${prayer.id}/edit`]) {
+            await page.goto(path);
+            await waitForHydration(page);
+            if (path === '/') await page.locator('.add-prayer').click();
+            await page.getByText('Multi day prayer', { exact: true }).click();
+            await expect(page.locator('.day-detail')).toHaveCount(2);
+            for (const selector of ['.content-block', '.day-detail']) {
+                const divider = page.locator(selector).nth(1);
+                expect(await divider.evaluate((item) => getComputedStyle(item, '::before').height)).toBe('1px');
+            }
+            for (const section of await page.locator('.content-block, .day-detail').all()) {
+                await expect(section).toHaveCSS('padding', '0px');
+                await expect(section).toHaveCSS('border-width', '0px');
+                await expect(section).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+            }
+            await page.setViewportSize({ width: 800, height: 844 });
+            await expect(page.locator('.day-detail').first()).not.toHaveCSS('padding', '0px');
+            await page.setViewportSize({ width: 390, height: 844 });
+        }
+    });
+
+    test('keeps edit options and actions available through scrolling and resizing', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request, { title: 'Prayer for Peace' });
+        await page.setViewportSize({ width: 1440, height: 800 });
+        await page.goto(`/prayer/${prayer.id}/edit`);
+        await waitForHydration(page);
+        const panel = page.locator('.edit-mode');
+        const fields = page.locator('.edit-fields');
+        const bar = page.locator('.compact-header');
+        const actions = page.locator('.prayer-form .btns');
+        await expect(panel.getByRole('switch')).toHaveCount(3);
+        await expect(panel.locator('time')).toHaveCount(2);
+        await expect(panel.getByText('Last edited')).toBeVisible();
+        expect((await panel.boundingBox())!.x).toBeGreaterThan((await fields.boundingBox())!.x);
+        const count = panel.getByRole('spinbutton', { name: 'Days' });
+        await expect(count).toBeHidden();
+        await panel.getByText('Multi day prayer').click();
+        await expect(count).toHaveValue('2');
+        await panel.getByLabel('Add a day').click();
+        await expect(fields.locator('.day-detail')).toHaveCount(3);
+        await panel.getByLabel('Remove a day').click();
+        await expect(fields.locator('.day-detail')).toHaveCount(2);
+        await count.fill('4');
+        await expect(fields.locator('.day-detail')).toHaveCount(4);
+        await page.locator('input[name="title"]').fill('Edited prayer');
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await expect(panel).toBeInViewport();
+        await expect(actions.getByText('Save Changes')).toBeInViewport();
+        await actions.getByText('Cancel').click();
+        await page.getByRole('button', { name: 'Keep editing' }).click();
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(count).toHaveValue('4');
+        await expect(panel.getByRole('switch', { name: 'Multi day prayer' })).toBeChecked();
+        expect((await panel.boundingBox())!.y).toBeLessThan((await fields.boundingBox())!.y);
+        expect((await actions.boundingBox())!.y).toBeGreaterThan((await fields.boundingBox())!.y);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await expect(panel).not.toBeInViewport();
+        await expect(bar.getByText('Cancel')).toBeInViewport();
+        await bar.getByText('Cancel').click();
+        await page.getByRole('button', { name: 'Keep editing' }).click();
+        await bar.getByText('Save', { exact: true }).click();
+        await expect(page).toHaveURL(`/prayer/${prayer.id}`);
+        await expect(page.locator('h1')).toHaveText('Edited prayer');
+    });
 
     test('renders the prayer list, detail, and editor without mobile overflow', async ({ page, context }) => {
         const prayer = await createPrayer(context.request, { title: 'Mobile Prayer' });

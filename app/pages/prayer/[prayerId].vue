@@ -15,6 +15,7 @@
             :active-search-match="activeSearchMatch"
             :context-actions="contextActions"
             @back="onBack"
+            @home="router.push('/')"
             @search="searchPrayerText"
             @previous-search-match="movePrayerSearchMatch(-1)"
             @next-search-match="movePrayerSearchMatch(1)"
@@ -545,7 +546,8 @@ async function onRestart() {
         min-width: 17rem;
         padding: 0.6rem;
         border: 1px solid var(--color-border-2);
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface-2);
         box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
 
@@ -662,7 +664,8 @@ async function onRestart() {
     .image-wrap {
         overflow: hidden;
         border: 1px solid var(--color-border);
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface);
         box-shadow: 0 2.4rem 5rem color-mix(in srgb, var(--black) 12%, transparent);
     }
@@ -677,7 +680,8 @@ async function onRestart() {
     .prayer-card {
         padding: 5.2rem;
         border: 1px solid var(--color-border);
-        border-radius: 0.8rem;
+        border-radius: var(--reader-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface);
         box-shadow: 0 1.8rem 4rem color-mix(in srgb, var(--black) 8%, transparent);
 
@@ -728,7 +732,8 @@ async function onRestart() {
         display: block;
         width: 100%;
         max-height: 52rem;
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         object-fit: contain;
         background: var(--color-surface-2);
     }

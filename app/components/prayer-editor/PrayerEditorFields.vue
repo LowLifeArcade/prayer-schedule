@@ -12,37 +12,7 @@
                 name="title"
             />
         </label>
-        <label class="toggle-row">
-            <span>Public prayer</span>
-            <input
-                v-model="prayer.isPublic"
-                type="checkbox"
-                role="switch"
-                aria-label="Public prayer"
-            />
-            <span class="toggle-track"></span>
-        </label>
-        <label class="toggle-row">
-            <span>Show title in thumbnail</span>
-            <input
-                v-model="prayer.showTitleInThumbnail"
-                type="checkbox"
-                role="switch"
-                aria-label="Show title in thumbnail"
-            />
-            <span class="toggle-track"></span>
-        </label>
-        <label class="toggle-row">
-            <span>Multi day prayer</span>
-            <input
-                v-model="prayer.isMultiDay"
-                type="checkbox"
-                role="switch"
-                aria-label="Multi day prayer"
-                @change="onMultiDayToggle"
-            />
-            <span class="toggle-track"></span>
-        </label>
+        <PrayerEditorOptions v-if="!hideOptions" :editor="editor" />
         <div
             v-if="!prayer.isMultiDay"
             class="content-builder"
@@ -71,7 +41,7 @@
                             :disabled="index === 0"
                             @click="moveContentBlock(index, -1)"
                         >
-                            ^
+                            <SvgMoveArrow direction="up" />
                         </button>
                         <button
                             type="button"
@@ -79,7 +49,7 @@
                             :disabled="index === prayer.contentBlocks.length - 1"
                             @click="moveContentBlock(index, 1)"
                         >
-                            v
+                            <SvgMoveArrow direction="down" />
                         </button>
                         <button
                             type="button"
@@ -173,34 +143,6 @@
             </p>
         </div>
         <template v-if="prayer.isMultiDay">
-            <div class="title">
-                <h4>Days</h4>
-                <div class="day-stepper">
-                    <button
-                        type="button"
-                        aria-label="Remove a day"
-                        :disabled="prayer.dayCount <= 2"
-                        @click="changeDayCount(-1)"
-                    >
-                        -
-                    </button>
-                    <input
-                        v-model.number="prayer.dayCount"
-                        type="number"
-                        name="dayCount"
-                        inputmode="numeric"
-                        min="2"
-                        @input="syncDays"
-                    />
-                    <button
-                        type="button"
-                        aria-label="Add a day"
-                        @click="changeDayCount(1)"
-                    >
-                        +
-                    </button>
-                </div>
-            </div>
             <div class="content-builder">
                 <div class="content-builder-header">
                     <h4>Prayer Content</h4>
@@ -228,7 +170,7 @@
                                 :disabled="index === 0"
                                 @click="moveContentBlock(index, -1)"
                             >
-                                ^
+                                <SvgMoveArrow direction="up" />
                             </button>
                             <button
                                 type="button"
@@ -236,7 +178,7 @@
                                 :disabled="index === prayer.contentBlocks.length - 1"
                                 @click="moveContentBlock(index, 1)"
                             >
-                                v
+                                <SvgMoveArrow direction="down" />
                             </button>
                             <button
                                 type="button"
@@ -267,11 +209,12 @@
                         type="text"
                         placeholder="Dynamic section name"
                     />
-                    <label v-if="block.type === 'dynamic'" class="toggle-row">
-                        <span>Show section name</span>
-                        <input v-model="block.showSectionName" type="checkbox" />
-                        <span class="toggle-track"></span>
-                    </label>
+                    <PrayerEditorToggle
+                        v-if="block.type === 'dynamic'"
+                        v-model="block.showSectionName"
+                        label="Show section name"
+                        role="checkbox"
+                    />
                     <textarea
                         v-if="block.type === 'static'"
                         v-model="block.body"
@@ -397,23 +340,26 @@
                             />
                         </label>
                     </section>
-                    <input
-                        v-model="day.thumbnailImageUrl"
-                        type="url"
-                        placeholder="Thumbnail image URL"
-                    />
-                    <label
-                        class="image-drop compact"
-                        @dragover.prevent
-                        @drop.prevent="onImageDrop($event, (file) => setDayThumbnailImage(day, file))"
-                    >
-                        <span>Drop or choose thumbnail image</span>
+                    <PrayerEditorToggle v-model="day.useThumbnail" label="Use day thumbnail" />
+                    <template v-if="day.useThumbnail">
                         <input
-                            type="file"
-                            accept="image/*"
-                            @change="onDayThumbnailImageFile(day, $event)"
+                            v-model="day.thumbnailImageUrl"
+                            type="url"
+                            placeholder="Thumbnail image URL"
                         />
-                    </label>
+                        <label
+                            class="image-drop compact"
+                            @dragover.prevent
+                            @drop.prevent="onImageDrop($event, (file) => setDayThumbnailImage(day, file))"
+                        >
+                            <span>Drop or choose thumbnail image</span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                @change="onDayThumbnailImageFile(day, $event)"
+                            />
+                        </label>
+                    </template>
                     <input
                         v-model="day.imageUrl"
                         type="url"
@@ -434,13 +380,11 @@
 </template>
 
 <script setup lang="ts">
-const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor> }>();
+const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor>; hideOptions?: boolean }>();
 const { ocrStatus } = usePrayerImageTools();
 const {
     prayer,
     dynamicContentBlocks,
-    syncDays,
-    changeDayCount,
     removeDay,
     addContentBlock,
     addImageContentBlock,
@@ -457,7 +401,6 @@ const {
     onTextImageFile,
     onDynamicTextImageFile,
     addTextFromImage,
-    onMultiDayToggle,
 } = editor;
 </script>
 
@@ -506,100 +449,6 @@ const {
         field-sizing: content;
         min-height: 50rem;
         resize: none;
-    }
-
-    .toggle-row {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1.5rem;
-        width: 100%;
-        padding: 1.4rem 1.6rem;
-        border: 1px solid var(--color-border-2);
-        border-radius: 0.8rem;
-        background: var(--color-surface);
-        cursor: pointer;
-
-        input {
-            position: absolute;
-            right: 1.6rem;
-            width: 5rem;
-            height: 3rem;
-            opacity: 0;
-            cursor: pointer;
-        }
-
-        .toggle-track {
-            position: relative;
-            width: 5rem;
-            height: 3rem;
-            flex: 0 0 auto;
-            border: 1px solid var(--color-border-2);
-            border-radius: 999px;
-            background: var(--color-surface-2);
-            transition:
-                background-color 160ms ease,
-                border-color 160ms ease;
-
-            &::after {
-                content: '';
-                position: absolute;
-                top: 0.3rem;
-                left: 0.3rem;
-                width: 2.2rem;
-                height: 2.2rem;
-                border-radius: 999px;
-                background: var(--color-text-alt);
-                box-shadow: 0 1px 4px rgba(0 0 0 / 0.25);
-                transition: transform 160ms ease;
-            }
-        }
-
-        input:checked + .toggle-track {
-            border-color: var(--color-text);
-            background: var(--color-text);
-
-            &::after {
-                transform: translateX(2rem);
-            }
-        }
-
-        input:focus-visible + .toggle-track {
-            outline: 2px solid var(--color-text);
-            outline-offset: 3px;
-        }
-    }
-
-    .day-stepper {
-        display: grid;
-        grid-template-columns: 5rem minmax(0, 1fr) 5rem;
-        gap: 0.8rem;
-
-        button,
-        input {
-            min-height: 5rem;
-        }
-
-        button {
-            display: grid;
-            place-items: center;
-            border: 1px solid var(--color-border-2);
-            border-radius: 0.8rem;
-            background: var(--color-surface-2);
-            font-size: 2.4rem;
-            font-weight: 700;
-            line-height: 1;
-
-            &:disabled {
-                cursor: not-allowed;
-                opacity: 0.45;
-            }
-        }
-
-        input {
-            text-align: center;
-        }
     }
 
     .content-builder,
@@ -662,7 +511,8 @@ const {
         display: block;
         width: 100%;
         max-height: 28rem;
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         object-fit: contain;
         background: var(--color-surface-2);
     }
@@ -682,7 +532,8 @@ const {
         gap: 1.2rem;
         padding: 1.6rem;
         border: 1px solid var(--color-border-2);
-        border-radius: 0.8rem;
+        border-radius: var(--panel-radius, 0.8rem);
+        corner-shape: var(--surface-corner);
         background: var(--color-surface);
     }
 
@@ -720,6 +571,7 @@ const {
         padding: 1.5rem;
         border: 1px dashed var(--color-border-2);
         border-radius: 0.8rem;
+        corner-shape: var(--surface-corner);
         color: var(--color-text-muted);
     }
 
@@ -764,13 +616,59 @@ const {
         justify-content: flex-end;
     }
 
-    @media (width < 560px) {
-        .edit-mode h2 {
-            font-size: 2rem;
+    @media (width < 640px) {
+        .content-builder .content-block,
+        .day-media-editor .day-detail {
+            gap: 0.8rem;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
         }
 
-        .btns {
-            flex-direction: column;
+        .content-block + .content-block::before,
+        .day-detail + .day-detail::before {
+            content: '';
+            height: 1px;
+            background: var(--color-border-2);
+            margin-block: 0.4rem 1rem;
+        }
+
+        .content-block .dynamic-placeholder {
+            display: none;
+        }
+
+        .day-detail .toggle-row,
+        .content-block .toggle-row,
+        .content-block .image-drop.compact,
+        .day-detail .image-drop.compact,
+        .content-block-tools button,
+        .day-detail .remove-day-btn {
+            min-height: 4.4rem;
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+
+        .day-detail :deep(.toggle-row input),
+        .content-block :deep(.toggle-row input) {
+            right: 0;
+        }
+
+        .content-block .image-drop.compact,
+        .day-detail .image-drop.compact {
+            justify-content: flex-start;
+            text-decoration: underline;
+            text-underline-offset: 0.3rem;
+        }
+
+        .content-block textarea,
+        .day-detail textarea {
+            min-height: 12rem;
+        }
+
+        .content-block-tools {
+            gap: 0;
         }
     }
 }

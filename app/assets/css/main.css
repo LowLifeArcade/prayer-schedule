@@ -1,6 +1,7 @@
 @import './base.css';
 
 :root {
+    --surface-corner: superellipse(2.3);
     --color-bg: #f1f1f1;
     --color-bg-2: #f0eff4;
     --color-text: #111111;
@@ -16,6 +17,14 @@
     --danger-bg: var(--danger);
     --danger-text: var(--color-text-alt);
     --danger-border: #c9433c;
+}
+
+@supports (corner-shape: superellipse(2.3)) {
+    :root {
+        --panel-radius: 2.4rem;
+        --card-radius: 3.2rem;
+        --reader-radius: 4.8rem;
+    }
 }
 
 @media (prefers-color-scheme: dark) {

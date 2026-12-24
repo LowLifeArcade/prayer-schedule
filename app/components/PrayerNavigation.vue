@@ -20,9 +20,10 @@
                 <NuxtLink
                     v-else
                     to="/"
-                    class="brand"
+                    class="brand logo"
+                    :aria-label="active === 'public' ? 'Public Prayers — Home' : 'Prayer List'"
                 >
-                    Prayer Schedule
+                    {{ active === 'public' ? 'Public Prayers' : 'Prayer List' }}
                 </NuxtLink>
                 <span
                     v-if="showBack && !props.backOnTitle"
@@ -34,6 +35,7 @@
                 class="desktop-links"
                 aria-label="Main navigation"
             >
+                <button v-if="showBack" type="button" @click="emit('home')">Home</button>
                 <NuxtLink to="/prayers/public">Public Prayers</NuxtLink>
                 <NuxtLink to="/contact">Contact</NuxtLink>
                 <NuxtLink to="/about">About</NuxtLink>
@@ -92,6 +94,7 @@
                 </div>
 
                 <div class="compact-actions">
+                    <slot name="compact-actions" />
                     <button
                         v-if="searchable"
                         class="icon-button search-toggle"
@@ -303,6 +306,7 @@ const emit = defineEmits<{
     previousSearchMatch: [];
     nextSearchMatch: [];
     back: [];
+    home: [];
     markAllNotPrayed: [];
     contextAction: [id: string];
     dismissOverlays: [];
@@ -516,6 +520,7 @@ watch(searchable, (isSearchable) => {
     padding: 0.6rem 1rem;
     border: 1px solid var(--color-border-2);
     border-radius: 1rem;
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
 }
 
@@ -583,7 +588,8 @@ watch(searchable, (isSearchable) => {
     width: min(30rem, calc(100vw - 2.4rem));
     padding: 1.4rem;
     border: 1px solid var(--color-border-2);
-    border-radius: 1.2rem;
+    border-radius: var(--panel-radius, 1.2rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
     box-shadow: 0 1.2rem 3.2rem color-mix(in srgb, var(--black) 20%, transparent);
 }
@@ -596,7 +602,8 @@ watch(searchable, (isSearchable) => {
     min-width: 19rem;
     padding: 0.6rem;
     border: 1px solid var(--color-border-2);
-    border-radius: 0.8rem;
+    border-radius: var(--panel-radius, 0.8rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface-2);
     box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
 }
@@ -648,6 +655,7 @@ watch(searchable, (isSearchable) => {
     padding: 0.7rem;
     border: 1px solid var(--color-border-2);
     border-radius: 1.6rem;
+    corner-shape: var(--surface-corner);
     background: color-mix(in srgb, var(--color-surface) 94%, transparent);
     box-shadow: 0 0.8rem 2.6rem color-mix(in srgb, var(--black) 16%, transparent);
     backdrop-filter: blur(16px);
@@ -689,6 +697,7 @@ watch(searchable, (isSearchable) => {
 
 .bottom-link:focus-visible,
 .back-link:focus-visible,
+.desktop-links button:focus-visible,
 .desktop-links a:focus-visible,
 .brand:focus-visible {
     outline: 2px solid var(--color-text);
@@ -712,7 +721,8 @@ watch(searchable, (isSearchable) => {
     .prayer-navigation {
         position: relative;
         top: auto;
-        margin-bottom: 0;
+        max-width: min(100%, calc(1500px - 2rem), calc(100vw - 2rem));
+        margin: 0 auto;
     }
 
     .compact-header,
@@ -726,9 +736,13 @@ watch(searchable, (isSearchable) => {
 
     .desktop-header {
         display: flex;
-        min-height: 7rem;
-        gap: 3rem;
-        padding-block: 1.2rem;
+        align-items: center;
+        gap: 3.2rem;
+        padding: 2.4rem 0;
+    }
+
+    .desktop-header:has(.brand) {
+        padding-block: 3.6rem;
     }
 
     .desktop-brand {
@@ -737,9 +751,11 @@ watch(searchable, (isSearchable) => {
     }
 
     .brand {
-        color: var(--color-text);
-        font-size: 2rem;
+        color: white;
+        font-size: 3rem;
         font-weight: 900;
+        line-height: 1;
+        box-shadow: 0 0.3rem 0.6rem rgb(91 24 18 / 18%), 0 1rem 2rem rgb(91 24 18 / 20%);
         white-space: nowrap;
     }
 
@@ -757,16 +773,19 @@ watch(searchable, (isSearchable) => {
     }
 
     .desktop-links {
+        flex-shrink: 0;
         gap: clamp(1.2rem, 2.3vw, 3.2rem);
         margin-left: auto;
     }
 
+    .desktop-links button,
     .desktop-links a {
         color: var(--color-text-muted);
         font-size: 1.5rem;
         font-weight: 800;
     }
 
+    .desktop-links button:hover,
     .desktop-links a:hover,
     .desktop-links a.router-link-active {
         color: var(--color-text);
@@ -779,8 +798,8 @@ watch(searchable, (isSearchable) => {
 
     .account-menu {
         display: grid;
-        top: 6.5rem;
-        right: max(calc((100vw - 1500px) / 2 + 1rem), 1rem);
+        top: calc(50% + 3rem);
+        right: 0;
     }
 }
 </style>

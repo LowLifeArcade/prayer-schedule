@@ -14,6 +14,30 @@
             @mark-all-not-prayed="onMarkAllCurrentDaysNotPrayed"
         />
         <HomeGuestView v-if="!loggedIn" />
+        <div
+            v-if="loggedIn && !showAddPrayerForm"
+            class="prayer-list-tools"
+            role="group"
+            aria-label="Prayer list tools"
+        >
+            <label class="list-search">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="10.5" cy="10.5" r="7" />
+                    <path d="m16 16 5 5" />
+                </svg>
+                <input v-model="searchQuery" type="search" aria-label="Search prayers" placeholder="Search prayers" />
+            </label>
+            <button
+                type="button"
+                :disabled="markingAll || !displayedPrayers.some(isCurrentDayComplete)"
+                @click="onMarkAllCurrentDaysNotPrayed"
+            >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8" />
+                </svg>
+                Mark all not prayed
+            </button>
+        </div>
         <PrayerList
             v-show="loggedIn && !showAddPrayerForm"
             v-model="filteredPrayers"
@@ -21,15 +45,8 @@
             :active-prayer-transition-id="activePrayerTransitionId"
             :search-query="searchQuery"
             :actions="prayerListActions"
+            @add="openPrayerEditor"
         />
-        <button
-            v-show="loggedIn && !showAddPrayerForm"
-            class="add-prayer"
-            type="button"
-            @click="openPrayerEditor"
-        >
-            <SvgPlus />
-        </button>
         <form
             v-show="loggedIn && showAddPrayerForm"
             class="prayer-form"
@@ -290,12 +307,19 @@ async function confirmRestartPrayer() {
     await refresh();
 }
 
-async function onMarkAllCurrentDaysNotPrayed() {
-    const items = displayedPrayers.value || [];
+const markingAll = ref(false);
 
+async function onMarkAllCurrentDaysNotPrayed() {
+    if (markingAll.value) return;
     closeMenu();
-    await Promise.all(items.map((item) => setPrayerCurrentDayProgress(item, false)));
-    await refresh();
+    const items = displayedPrayers.value.filter(isCurrentDayComplete);
+    markingAll.value = true;
+    try {
+        await Promise.all(items.map((item) => setPrayerCurrentDayProgress(item, false)));
+    } finally {
+        markingAll.value = false;
+        await refresh();
+    }
 }
 
 function onEdit(prayerId: string) {
@@ -317,6 +341,7 @@ async function onAddPrayer() {
             method: 'post',
             body: payload,
         });
+        searchQuery.value = '';
         showAddPrayerForm.value = false;
         resetPrayerEditor();
         refresh();

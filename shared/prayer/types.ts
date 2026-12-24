@@ -69,6 +69,7 @@ export interface PrayerEditorDay {
     body?: string;
     imageUrl: string;
     thumbnailImageUrl: string;
+    useThumbnail: boolean;
 }
 
 export interface PrayerEditorContentBlock {
@@ -101,7 +102,7 @@ export interface PrayerEditorLoadInput {
     showTitleInThumbnail?: boolean;
     body?: string;
     editBody?: string;
-    days?: PrayerEditorDay[];
+    days?: Omit<PrayerEditorDay, 'useThumbnail'>[];
     contentBlocks?: PrayerContentBlock[];
 }
 

@@ -5,6 +5,7 @@
     <VueDraggable
         v-model="displayedPrayers"
         class="prayers"
+        draggable=".prayer-item"
         :disabled="Boolean(searchQuery.trim())"
         :delay="250"
         :delay-on-touch-only="true"
@@ -15,6 +16,7 @@
         <li
             v-for="item in displayedPrayers"
             :key="item.id"
+            class="prayer-item"
         >
             <div
                 class="prayer"
@@ -148,6 +150,12 @@
         >
             No prayers match “{{ searchQuery }}”.
         </li>
+        <li class="add-prayer-slot">
+            <button class="add-prayer" type="button" @click="emit('add')">
+                <SvgPlus size="36" aria-hidden="true" />
+                Add prayer
+            </button>
+        </li>
     </VueDraggable>
 </div>
 </template>
@@ -174,6 +182,7 @@ const { activePrayerTransitionId, actions, searchQuery } = defineProps<{
     actions: PrayerListActions;
     searchQuery: string;
 }>();
+const emit = defineEmits<{ add: [] }>();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });
 const {

@@ -160,7 +160,8 @@ function onPanelKeydown(event: KeyboardEvent) {
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--color-border-2);
-    border-radius: 2rem;
+    border-radius: var(--card-radius, 2rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
     color: var(--color-text);
     box-shadow: 0 1.2rem 3.2rem color-mix(in srgb, var(--black) 24%, transparent);

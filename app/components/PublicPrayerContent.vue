@@ -149,7 +149,8 @@ const dayNumbers = computed(() => Array.from({ length: props.totalDays }, (_, in
 .public-prayer-content__image-wrap {
     overflow: hidden;
     border: 1px solid var(--color-border);
-    border-radius: 0.8rem;
+    border-radius: var(--panel-radius, 0.8rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface-2);
 }
 

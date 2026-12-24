@@ -11,13 +11,18 @@
         :context-actions="contextActions"
         :back-on-title="backOnTitle"
         show-back
+        @home="emit('home')"
         @back="emit('back')"
         @search="emit('search', $event)"
         @previous-search-match="emit('previousSearchMatch')"
         @next-search-match="emit('nextSearchMatch')"
         @mark-all-not-prayed="emit('markAllNotPrayed')"
         @context-action="emit('contextAction', $event)"
-    />
+    >
+        <template #compact-actions>
+            <slot name="compact-actions" />
+        </template>
+    </PrayerNavigation>
 </template>
 
 <script setup lang="ts">
@@ -34,6 +39,7 @@ defineProps<{
 
 const emit = defineEmits<{
     back: [];
+    home: [];
     search: [query: string];
     previousSearchMatch: [];
     nextSearchMatch: [];

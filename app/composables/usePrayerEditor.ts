@@ -31,8 +31,8 @@ export function createPrayerEditorState(): PrayerEditorState {
         dayCount: 2,
         contentBlocks: [createEditorContentBlock()],
         days: [
-            { dayNumber: 1, title: '', imageUrl: '', thumbnailImageUrl: '' },
-            { dayNumber: 2, title: '', imageUrl: '', thumbnailImageUrl: '' },
+            { dayNumber: 1, title: '', imageUrl: '', thumbnailImageUrl: '', useThumbnail: false },
+            { dayNumber: 2, title: '', imageUrl: '', thumbnailImageUrl: '', useThumbnail: false },
         ],
     };
 }
@@ -41,7 +41,7 @@ export function syncPrayerEditorDays(prayer: PrayerEditorState) {
     const dayCount = Math.max(Number(prayer.dayCount) || 2, 2);
     prayer.dayCount = dayCount;
     while (prayer.days.length < dayCount) {
-        prayer.days.push({ dayNumber: prayer.days.length + 1, title: '', imageUrl: '', thumbnailImageUrl: '' });
+        prayer.days.push({ dayNumber: prayer.days.length + 1, title: '', imageUrl: '', thumbnailImageUrl: '', useThumbnail: false });
     }
     prayer.days.splice(dayCount);
     prayer.days.forEach((day, index) => (day.dayNumber = index + 1));
@@ -92,7 +92,7 @@ export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
                 .filter(Boolean)
                 .join('\n\n'),
             imageUrl: day.imageUrl,
-            thumbnailImageUrl: day.thumbnailImageUrl,
+            thumbnailImageUrl: day.useThumbnail ? day.thumbnailImageUrl : '',
             contentMode: 'dynamic' as const,
         })),
     };
@@ -122,6 +122,7 @@ export function usePrayerEditor() {
                   title: day.title || '',
                   imageUrl: day.imageUrl || '',
                   thumbnailImageUrl: day.thumbnailImageUrl || '',
+                  useThumbnail: Boolean(day.thumbnailImageUrl),
                   body: day.body || '',
               }))
             : createPrayerEditorState().days;

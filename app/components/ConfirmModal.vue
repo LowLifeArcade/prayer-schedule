@@ -80,7 +80,8 @@ const titleId = useId();
     width: min(100%, 42rem);
     padding: 2rem;
     border: 1px solid var(--color-border);
-    border-radius: 0.8rem;
+    border-radius: var(--card-radius, 0.8rem);
+    corner-shape: var(--surface-corner);
     background: var(--color-surface);
     box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.28);
 }
