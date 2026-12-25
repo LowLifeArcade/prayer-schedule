@@ -2,7 +2,7 @@
     <Transition name="slide-up-panel">
         <div
             v-if="open"
-            :class="['slide-up-panel', panelClass]"
+            :class="['slide-up-panel', panelClass, { 'desktop-dialog': desktopDialog }]"
             @click.self="emit('close')"
         >
             <section
@@ -45,6 +45,7 @@ const props = defineProps<{
     open: boolean;
     label: string;
     panelClass?: string;
+    desktopDialog?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -244,8 +245,31 @@ function onPanelKeydown(event: KeyboardEvent) {
 }
 
 @media (min-width: 1400px) {
-    .slide-up-panel {
+    .slide-up-panel:not(.desktop-dialog) {
         display: none;
+    }
+}
+
+.desktop-dialog {
+    z-index: 60;
+}
+
+.desktop-dialog .slide-up-panel__content {
+    overscroll-behavior: contain;
+    padding-bottom: 2rem;
+}
+
+.desktop-dialog .slide-up-panel__title {
+    font: 700 2.6rem/1.2 Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+@media (width >= 900px) {
+    .desktop-dialog { align-items: center; }
+    .desktop-dialog .slide-up-panel__surface {
+        width: min(90%, 84rem);
+        max-height: 86dvh;
+        padding: 2rem;
     }
 }
 

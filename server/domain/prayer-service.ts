@@ -1,4 +1,4 @@
-import { normalizePrayerWritePayload } from '../../shared/prayer';
+import { descriptionLimit, normalizePrayerWritePayload, prayerCategories } from '../../shared/prayer';
 import type { NormalizedPrayerWritePayload, PrayerWritePayload } from '../../shared/prayer';
 
 export interface PrayerWriteRecord extends NormalizedPrayerWritePayload {
@@ -33,6 +33,12 @@ export class PrayerService {
     }
 
     private prepare(id: string, userId: string, input: PrayerWritePayload): PrayerWriteRecord {
+        if (input.description != null && (typeof input.description !== 'string' || input.description.length > descriptionLimit)) {
+            throw new PrayerValidationError(`Description must be at most ${descriptionLimit} characters`);
+        }
+        if (input.category && !prayerCategories.some((category) => category === input.category)) {
+            throw new PrayerValidationError('Unknown prayer category');
+        }
         const payload = normalizePrayerWritePayload(input);
         if (!payload.title && !payload.draftVisibility) throw new PrayerValidationError('Title is required');
         return { id, userId, ...payload };

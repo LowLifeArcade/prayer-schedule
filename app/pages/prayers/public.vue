@@ -8,220 +8,196 @@
             searchable
             :search-query="searchQuery"
             @search="searchQuery = $event"
-            @dismiss-overlays="mobilePreviewOpen = false"
+            @dismiss-overlays="previewOpen = false"
         />
 
-        <section class="library-shell">
-            <aside
-                v-if="filteredPublicPrayers.length"
-                class="prayer-list"
+        <header class="discovery">
+            <h1>Explore prayers</h1>
+            <label class="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
+                <input v-model="searchQuery" type="search" aria-label="Search public prayers" placeholder="Search prayers or creators" />
+            </label>
+        </header>
+        <nav class="categories" aria-label="Prayer categories">
+            <button v-for="name in categories" :key="name" type="button" :aria-pressed="category === name" @click="category = name">
+                {{ name }}
+            </button>
+        </nav>
+        <p v-if="actionError" role="alert">{{ actionError }}</p>
+        <div v-if="error" class="empty-state" role="alert">
+            Could not load prayers. <button type="button" @click="refresh()">Try again</button>
+        </div>
+        <section v-else-if="tiles.length" class="gallery" aria-label="Public prayers">
+            <PublicPrayerTile
+                v-for="(prayer, index) in tiles"
+                :key="prayer.id"
+                :class="{ wide: index % 5 === 0 }"
+                :prayer="prayer"
+                :logged-in="loggedIn"
+                :updating="updatingPrayerId !== null"
+                @preview="onSelectPrayer(prayer.id)"
+                @toggle="onTogglePrayer(prayer)"
             >
-                <article
-                    v-for="prayer in filteredPublicPrayers"
-                    :key="prayer.id"
-                    class="prayer-row"
-                    :class="{ selected: prayer.id === selectedPrayerId }"
-                >
-                    <div class="public-prayer-menu" @click.stop>
+                <div class="public-prayer-menu" @click.stop>
+                    <button
+                        class="public-prayer-menu__trigger"
+                        type="button"
+                        :aria-label="`Prayer actions for ${prayer.title}`"
+                        aria-haspopup="menu"
+                        :aria-expanded="openMenuId === prayer.id"
+                        :aria-controls="`public-prayer-menu-${prayer.id}`"
+                        @click.stop="togglePrayerMenu(prayer.id, $event.currentTarget as HTMLButtonElement)"
+                    >
+                        <SvgDots type="horizontal" size="24" />
+                    </button>
+                    <div
+                        v-if="openMenuId === prayer.id"
+                        :id="`public-prayer-menu-${prayer.id}`"
+                        class="public-prayer-menu__menu"
+                        role="menu"
+                        :aria-label="`Actions for ${prayer.title}`"
+                        @keydown.esc.stop.prevent="closePrayerMenu(true)"
+                    >
                         <button
-                            class="public-prayer-menu__trigger"
+                            v-if="loggedIn"
+                            class="public-prayer-menu__item"
                             type="button"
-                            :aria-label="`Prayer actions for ${prayer.title}`"
-                            aria-haspopup="menu"
-                            :aria-expanded="openMenuId === prayer.id"
-                            :aria-controls="`public-prayer-menu-${prayer.id}`"
-                            @click.stop="togglePrayerMenu(prayer.id, $event.currentTarget as HTMLButtonElement)"
+                            role="menuitem"
+                            :disabled="updatingPrayerId !== null"
+                            @click.stop="onPrayerMenuToggle(prayer)"
                         >
-                            <SvgDots alt="" height="22" width="22" />
+                            {{ prayerActionLabel(prayer) }}
                         </button>
-                        <div
-                            v-if="openMenuId === prayer.id"
-                            :id="`public-prayer-menu-${prayer.id}`"
-                            class="public-prayer-menu__menu"
-                            role="menu"
-                            :aria-label="`Actions for ${prayer.title}`"
-                            @keydown.esc.stop.prevent="closePrayerMenu(true)"
+                        <NuxtLink
+                            v-if="loggedIn && prayer.isOwner"
+                            class="public-prayer-menu__item"
+                            :to="editPrayerLocation(prayer.id)"
+                            role="menuitem"
+                            @click.stop="closePrayerMenu()"
                         >
-                            <button
-                                v-if="loggedIn"
-                                class="public-prayer-menu__item"
-                                type="button"
-                                role="menuitem"
-                                :disabled="updatingPrayerId !== null"
-                                @click.stop="onPrayerMenuToggle(prayer)"
-                            >
-                                {{ prayerActionLabel(prayer) }}
-                            </button>
-                            <NuxtLink
-                                v-if="loggedIn && prayer.isOwner"
-                                class="public-prayer-menu__item"
-                                :to="`/prayer/${prayer.id}/edit`"
-                                role="menuitem"
-                                @click.stop="closePrayerMenu()"
-                            >
-                                Edit prayer
-                            </NuxtLink>
-                            <a
-                                v-if="!loggedIn"
-                                class="public-prayer-menu__item"
-                                href="/auth/google"
-                                role="menuitem"
-                                @click.stop="closePrayerMenu()"
-                            >
-                                Sign in to add
-                            </a>
-                        </div>
+                            Edit prayer
+                        </NuxtLink>
+                        <a
+                            v-if="!loggedIn"
+                            class="public-prayer-menu__item"
+                            href="/auth/google"
+                            role="menuitem"
+                            @click.stop="closePrayerMenu()"
+                        >
+                            Sign in to add
+                        </a>
                     </div>
-                    <button
-                        class="prayer-row__select"
-                        type="button"
-                        :aria-label="`Preview ${prayer.title}`"
-                        :aria-describedby="`prayer-preview-${prayer.id} prayer-meta-${prayer.id}`"
-                        @click="onSelectPrayer(prayer.id)"
-                    >
-                        <strong>{{ prayer.title }}</strong>
-                        <span
-                            :id="`prayer-preview-${prayer.id}`"
-                            class="prayer-row__preview"
-                        >{{ prayer.readPreview || prayer.preview }}</span>
-                        <span
-                            :id="`prayer-meta-${prayer.id}`"
-                            class="prayer-row__meta"
-                        >
-                            <span>{{ prayer.totalDays }} {{ prayer.totalDays === 1 ? 'day' : 'days' }}</span>
-                            <span
-                                v-if="prayer.isAdded"
-                                class="prayer-chip"
-                            >In my prayers</span>
-                        </span>
-                    </button>
-                </article>
-            </aside>
-            <aside
-                v-else-if="publicPrayers.length"
-                class="prayer-list search-empty"
-                aria-live="polite"
-            >
-                No prayers match “{{ searchQuery }}”.
-            </aside>
-
-            <article
-                v-if="selectedPrayer"
-                class="prayer-reader"
-            >
-                <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
-                <h2>{{ previewTitle }}</h2>
-                <PublicPrayerContent
-                    :title="selectedPrayer.title"
-                    :total-days="selectedPrayer.totalDays"
-                    :detail="selectedPrayerDetail"
-                    :loading="previewPending"
-                    :failed="previewFailed"
-                    @day-change="onPreviewDayChange"
-                />
-                <div class="actions">
-                    <button
-                        v-if="loggedIn"
-                        class="primary-btn"
-                        type="button"
-                        :disabled="updatingPrayerId !== null"
-                        @click="onTogglePrayer(selectedPrayer)"
-                    >
-                        {{ prayerActionLabel(selectedPrayer) }}
-                    </button>
-                    <button
-                        v-if="selectedPrayer.isOwner"
-                        class="secondary-btn"
-                        type="button"
-                        @click="onEditPrayer(selectedPrayer.id)"
-                    >
-                        Edit prayer
-                    </button>
-                    <a
-                        v-if="!loggedIn"
-                        class="primary-btn"
-                        href="/auth/google"
-                    >
-                        Sign in to add
-                    </a>
                 </div>
-            </article>
-
-            <section
-                v-else
-                class="empty-state"
-            >
-                <h2>{{ publicPrayers.length ? 'No matching prayers' : 'No public prayers yet' }}</h2>
-                <p>{{ publicPrayers.length ? 'Try a different search.' : 'When someone makes a prayer public, it will appear here for others to pray with.' }}</p>
-            </section>
-
-            <SlideUpPanel
-                :open="mobilePreviewOpen && Boolean(selectedPrayer)"
-                :label="previewTitle"
-                panel-class="prayer-preview-panel"
-                @close="mobilePreviewOpen = false"
-            >
-                <template v-if="selectedPrayer">
-                    <div class="mobile-prayer-preview">
-                        <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
-                        <PublicPrayerContent
-                            :title="selectedPrayer.title"
-                            :total-days="selectedPrayer.totalDays"
-                            :detail="selectedPrayerDetail"
-                            :loading="previewPending"
-                            :failed="previewFailed"
-                            @day-change="onPreviewDayChange"
-                        />
-                        <div class="actions">
-                            <button
-                                v-if="loggedIn"
-                                class="primary-btn"
-                                type="button"
-                                :disabled="updatingPrayerId !== null"
-                                @click="onTogglePrayer(selectedPrayer)"
-                            >
-                                {{ prayerActionLabel(selectedPrayer) }}
-                            </button>
-                            <button
-                                v-if="selectedPrayer.isOwner"
-                                class="secondary-btn"
-                                type="button"
-                                @click="onEditPrayer(selectedPrayer.id)"
-                            >
-                                Edit prayer
-                            </button>
-                            <a
-                                v-if="!loggedIn"
-                                class="primary-btn"
-                                href="/auth/google"
-                            >
-                                Sign in to add
-                            </a>
-                        </div>
-                    </div>
-                </template>
-            </SlideUpPanel>
+            </PublicPrayerTile>
         </section>
+        <div v-else class="empty-state" role="status">
+            <template v-if="publicPrayers.length">
+                No matching prayers.
+                <button type="button" @click="category = 'All'; searchQuery = ''">Clear filters</button>
+            </template>
+            <template v-else>No public prayers yet.</template>
+        </div>
+        <button v-if="tiles.length < filteredPublicPrayers.length" class="more secondary-btn" type="button" @click="limit += 18">
+            Show more prayers
+        </button>
+        <SlideUpPanel
+            :open="previewOpen && Boolean(selectedPrayer)"
+            :label="previewTitle"
+            desktop-dialog
+            @close="previewOpen = false"
+        >
+            <template v-if="selectedPrayer">
+                <div class="prayer-preview">
+                    <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
+                    <p v-if="selectedPrayer.description" class="intro">{{ selectedPrayer.description }}</p>
+                    <PublicPrayerContent
+                        :title="selectedPrayer.title"
+                        :total-days="selectedPrayer.totalDays"
+                        :detail="selectedPrayerDetail"
+                        :loading="previewPending"
+                        :failed="previewFailed"
+                        @day-change="onPreviewDayChange"
+                    />
+                    <div class="actions">
+                        <button
+                            v-if="loggedIn"
+                            class="primary-btn"
+                            type="button"
+                            :disabled="updatingPrayerId !== null"
+                            @click="onTogglePrayer(selectedPrayer)"
+                        >
+                            {{ prayerActionLabel(selectedPrayer) }}
+                        </button>
+                        <button
+                            v-if="selectedPrayer.isOwner"
+                            class="secondary-btn"
+                            type="button"
+                            @click="onEditPrayer(selectedPrayer.id)"
+                        >
+                            Edit prayer
+                        </button>
+                        <a
+                            v-if="!loggedIn"
+                            class="primary-btn"
+                            href="/auth/google"
+                        >
+                            Sign in to add
+                        </a>
+                    </div>
+                </div>
+            </template>
+        </SlideUpPanel>
     </main>
 </template>
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
-import { formatPrayerTitle } from '~~/shared/prayer';
+import { formatPrayerTitle, prayerCategories } from '~~/shared/prayer';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
 const route = useRoute();
 const router = useRouter();
 const { loggedIn } = useUserSession();
-const { data, refresh } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public');
+const { data, refresh, error } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public');
 const publicPrayers = computed<PublicPrayerSummary[]>(() => data.value || []);
 const searchQuery = ref('');
-const filteredPublicPrayers = computed<PublicPrayerSummary[]>(() => {
-    const query = searchQuery.value.trim().toLocaleLowerCase();
-    return query ? publicPrayers.value.filter((prayer) => prayer.title.toLocaleLowerCase().includes(query)) : publicPrayers.value;
+const category = ref('All');
+const categories = computed(() => {
+    const items = publicPrayers.value;
+    const names = new Set(items.map((item) => item.category));
+    return ['All', ...(items.some((item) => item.totalDays > 1) ? ['Multi-day'] : []),
+        ...prayerCategories.filter((name) => names.has(name))];
 });
+const filteredPublicPrayers = computed(() => {
+    const query = searchQuery.value.trim().toLocaleLowerCase();
+    return publicPrayers.value.filter((prayer) => {
+        const matches = category.value === 'All' || (category.value === 'Multi-day'
+            ? prayer.totalDays > 1 : prayer.category === category.value);
+        return matches && (!query || [prayer.title, prayer.description, prayer.creatorName, prayer.category]
+            .some((text) => text?.toLocaleLowerCase().includes(query)));
+    });
+});
+const limit = ref(18);
+const tiles = computed(() => {
+    const items = filteredPublicPrayers.value.slice(0, limit.value);
+    // Give an illustrated prayer the wide slot in each group without changing filter membership.
+    for (let start = 0; start < items.length; start += 5) {
+        const offset = items.slice(start, start + 5).findIndex((item) => item.imageUrl);
+        if (offset > 0) items.splice(start, 0, ...items.splice(start + offset, 1));
+    }
+    return items;
+});
+watch([category, searchQuery], () => {
+    limit.value = 18;
+    closePrayerMenu();
+});
+const actionError = ref('');
+
 const selectedPrayerId = ref<string | null>(null);
-const mobilePreviewOpen = ref(false);
+const previewOpen = ref(false);
+watch(previewOpen, (open) => {
+    if (!open) selectedPrayerId.value = null;
+});
 const updatingPrayerId = ref<string | null>(null);
 const openMenuId = ref<string | null>(null);
 const openMenuTrigger = ref<HTMLButtonElement | null>(null);
@@ -278,19 +254,19 @@ watch(
         if (requestedPrayer && requestedPreviewId !== restoredPreviewId.value) {
             restoredPreviewId.value = requestedPreviewId;
             selectedPrayerId.value = requestedPrayer.id;
-            mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 1400px)').matches;
+            previewOpen.value = true;
             return;
         }
 
         if (!items.length) {
             selectedPrayerId.value = null;
-            mobilePreviewOpen.value = false;
+            previewOpen.value = false;
             return;
         }
 
         if (!items.some((item) => item.id === selectedPrayerId.value)) {
-            selectedPrayerId.value = items[0]?.id ?? null;
-            mobilePreviewOpen.value = false;
+            selectedPrayerId.value = null;
+            previewOpen.value = false;
         }
     },
     { immediate: true },
@@ -328,7 +304,7 @@ function prayerActionLabel(prayer: PublicPrayerSummary) {
 
 function onSelectPrayer(prayerId: string) {
     selectedPrayerId.value = prayerId;
-    mobilePreviewOpen.value = import.meta.client && window.matchMedia('(width < 1400px)').matches;
+    previewOpen.value = true;
 }
 
 function onPreviewDayChange(dayNumber: number) {
@@ -336,6 +312,8 @@ function onPreviewDayChange(dayNumber: number) {
 }
 
 async function onTogglePrayer(prayer: PublicPrayerSummary) {
+    if (!loggedIn.value) return navigateTo('/auth/google', { external: true });
+    actionError.value = '';
     if (updatingPrayerId.value !== null) {
         return;
     }
@@ -361,6 +339,8 @@ async function onTogglePrayer(prayer: PublicPrayerSummary) {
             });
         }
         await refresh();
+    } catch {
+        actionError.value = 'Could not update your list. Please try again.';
     } finally {
         updatingPrayerId.value = null;
     }
@@ -373,7 +353,7 @@ async function onPrayerMenuToggle(prayer: PublicPrayerSummary) {
 
 function onEditPrayer(prayerId: string) {
     closePrayerMenu();
-    mobilePreviewOpen.value = false;
+    previewOpen.value = false;
     void router.push(editPrayerLocation(prayerId));
 }
 
@@ -389,6 +369,8 @@ function editPrayerLocation(prayerId: string) {
 
 <style scoped>
 .v-public-prayers {
+    --ink: color-mix(in srgb, firebrick 64%, var(--color-text));
+    font-size: 1.8rem;
     min-height: 100vh;
     padding-block: 0 6rem;
 
@@ -430,49 +412,6 @@ function editPrayerLocation(prayerId: string) {
         opacity: 0.58;
     }
 
-    .library-shell {
-        display: grid;
-        grid-template-columns: minmax(24rem, 34rem) minmax(0, 1fr);
-        gap: 2rem;
-        align-items: start;
-        margin-top: 2rem;
-    }
-
-    .prayer-list,
-    .prayer-reader,
-    .empty-state {
-        border: 1px solid var(--color-border);
-        border-radius: var(--card-radius, 0.8rem);
-        corner-shape: var(--surface-corner);
-        background: var(--color-surface);
-    }
-
-    .prayer-list {
-        display: grid;
-        gap: 1rem;
-        overflow: visible;
-    }
-
-    .search-empty {
-        padding: 1.6rem;
-        color: var(--color-text-muted);
-        font-size: 1.5rem;
-    }
-
-    .prayer-row {
-        position: relative;
-        display: grid;
-        gap: 0.5rem;
-        border-bottom: 1px solid var(--color-border);
-        background: transparent;
-        color: var(--color-text);
-        text-align: left;
-    }
-
-    .prayer-row:has(.public-prayer-menu__trigger[aria-expanded='true']) {
-        z-index: 2;
-    }
-
     .public-prayer-menu {
         position: absolute;
         top: 0.8rem;
@@ -482,12 +421,12 @@ function editPrayerLocation(prayerId: string) {
 
     .public-prayer-menu__trigger {
         display: grid;
-        width: 3.8rem;
-        height: 3.8rem;
+        width: 4.6rem;
+        height: 4.6rem;
         place-items: center;
         border: 0;
         border-radius: 999px;
-        background: transparent;
+        background: var(--color-surface);
         color: var(--color-text);
         cursor: pointer;
     }
@@ -534,136 +473,78 @@ function editPrayerLocation(prayerId: string) {
         text-decoration: none;
     }
 
-    .public-prayer-menu__item:hover,
-    .public-prayer-menu__item:focus-visible {
+
+    .public-prayer-menu__item:hover, .public-prayer-menu__item:focus-visible {
         background: var(--color-surface);
     }
-
-    .public-prayer-menu__item:focus-visible {
-        outline: 2px solid var(--color-text);
-        outline-offset: -2px;
-    }
-
-    .public-prayer-menu__item:disabled {
-        cursor: not-allowed;
-        opacity: 0.6;
-    }
-
-    .prayer-row__select {
-        display: grid;
-        width: 100%;
-        gap: 0.5rem;
-        padding: 1.4rem 5.6rem 0.4rem 1.4rem;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        cursor: pointer;
-        font: inherit;
-        text-align: left;
-    }
-
-    .prayer-row__select:focus-visible {
-        outline: 2px solid var(--color-text);
-        outline-offset: -2px;
-    }
-
-    .prayer-row .prayer-row__preview {
-        display: -webkit-box;
-        overflow: hidden;
-        color: var(--color-text-muted);
-        font-size: 1.45rem;
-        font-weight: 400;
-        line-height: 1.45;
-        text-transform: none;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
-
-    .prayer-row .prayer-row__meta {
+    .discovery, .categories, .actions, .search {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 0.8rem;
-        color: var(--color-text-muted);
-        font-size: 1.2rem;
-        font-weight: 800;
-        text-transform: uppercase;
-    }
-
-    .prayer-row .prayer-chip {
-        padding: 0.3rem 0.7rem;
-        border: 1px solid var(--color-border-2);
-        border-radius: 999px;
-        background: var(--color-surface-2);
-        color: var(--color-text);
-        font-size: 1.05rem;
-        line-height: 1.3;
-        text-transform: none;
-    }
-
-    .prayer-row.selected {
-        background: var(--color-surface-2);
-    }
-
-    .prayer-row span,
-    .eyebrow {
-        color: var(--color-text-muted);
-        font-size: 1.3rem;
-        font-weight: 800;
-        text-transform: uppercase;
-    }
-
-    .prayer-reader,
-    .empty-state {
-        display: grid;
-        gap: 1.4rem;
-        padding: 2.4rem;
-    }
-
-    @media (width >= 1400px) {
-        .prayer-reader {
-            position: sticky;
-            top: 2rem;
-            align-self: start;
-            max-height: calc(100dvh - 4rem);
-            overflow-y: auto;
-            overscroll-behavior: contain;
-        }
-    }
-
-    h2 {
-        font-size: 4rem;
-        line-height: 1.08;
-    }
-
-    .actions {
-        display: flex;
-        flex-wrap: wrap;
         gap: 1rem;
-        margin-top: 1rem;
     }
-
-    .mobile-prayer-preview {
+    .discovery {
+        justify-content: space-between;
+        margin: 2.8rem 0;
+    }
+    h1 {
+        font: 700 clamp(4rem, 4vw, 6rem)/1.05 Georgia, serif;
+        letter-spacing: -0.02em;
+    }
+    .search {
+        border: 1px solid var(--color-border-2);
+        background: var(--color-surface);
+        border-radius: 999px;
+        min-height: 5.2rem;
+        padding: 0 2rem;
+        width: min(42rem, 45%);
+    }
+    .search:focus-within { outline: 2px solid var(--color-text); }
+    .search svg { width: 2.3rem; stroke: currentColor; stroke-width: 1.8; fill: none; }
+    .search input { flex: 1; min-width: 0; background: transparent; color: inherit; outline: none; border: 0; }
+    .categories {
+        overflow-x: auto;
+        padding: 0.5rem 0.3rem 1.8rem;
+        margin-bottom: 1.2rem;
+        scrollbar-width: thin;
+    }
+    .categories button {
+        white-space: nowrap;
+        border-radius: 999px;
+        padding: 1.1rem 2rem;
+        min-height: 44px;
+        border: 1px solid var(--color-border-2);
+        font-size: 1.65rem;
+        font-weight: 650;
+    }
+    .categories button:hover { border-color: var(--color-text); }
+    .categories button[aria-pressed="true"] {
+        background: var(--color-text);
+        border-color: var(--color-text);
+        color: var(--color-text-alt);
+    }
+    .gallery {
         display: grid;
-        gap: 1.2rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2.4rem;
     }
-
-    @media (width < 1400px) {
-        .library-shell {
-            grid-template-columns: 1fr;
-        }
-
-        .prayer-reader {
-            display: none;
-        }
-    }
-
-    :deep(.slide-up-panel.prayer-preview-panel) {
-        z-index: 29;
-    }
-
+    .more { display: flex; margin: 3rem auto; }
+    .empty-state { text-align: center; padding: 7rem 1rem; }
+    .empty-state button { text-decoration: underline; }
+    .actions { flex-wrap: wrap; margin-top: 1rem; }
+    .prayer-preview { display: grid; gap: 1.6rem; min-width: 0; }
+    .intro { color: var(--color-text-muted); line-height: 1.6; overflow-wrap: anywhere; }
+    .eyebrow { font-size: 1.45rem; font-weight: 700; color: var(--ink); }
     @media (width < 1400px) {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+        .search { display: none; }
+    }
+    @media (width < 1024px) {
+        .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem; }
+    }
+    @media (width < 640px) {
+        .gallery { grid-template-columns: minmax(0, 1fr); }
+        .discovery { margin: 2.4rem 0 1.6rem; }
+        .categories { margin-bottom: 0.4rem; }
     }
 }
 </style>

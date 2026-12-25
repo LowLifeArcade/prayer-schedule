@@ -1,4 +1,4 @@
-import { parseContentBlocks, renderSelectedBlocks } from '~~/shared/prayer';
+import { prayerDate, parseContentBlocks, renderSelectedBlocks } from '~~/shared/prayer';
 
 export default defineEventHandler(async (event) => {
     const { id } = getRouterParams(event);
@@ -12,7 +12,9 @@ export default defineEventHandler(async (event) => {
     const userId = user?.uid ?? null;
 
     const prayer = await db.sql`
-        SELECT p.*, u.name AS creatorName, pb.body, pp.user_id AS added_user_id
+        SELECT p.*, mark.day_number AS prayedDayNumber,
+            (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
+            u.name AS creatorName, pb.body, pp.user_id AS added_user_id
         FROM prayers as p
         JOIN prayer_bodies as pb
             ON p.id = pb.prayer_id
@@ -20,6 +22,8 @@ export default defineEventHandler(async (event) => {
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
             AND pp.user_id = ${userId}
+        LEFT JOIN prayer_daily_marks mark
+            ON mark.prayer_id = p.id AND mark.user_id = ${userId} AND mark.prayer_date = ${prayerDate(new Date())}
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
             AND (p.draft_visibility IS NULL OR p.user_id = ${userId})
@@ -59,6 +63,7 @@ export default defineEventHandler(async (event) => {
     const progressRows = progress.rows || [];
     const dayNumbers = new Set(dayRows.length ? dayRows.map((item) => Number(item.day_number)) : [1]);
     const completedDays = new Set(progressRows.map((item) => Number(item.day_number)).filter((dayNumber) => dayNumbers.has(dayNumber)));
+    if (dayRows.length <= 1 && !prayerRow.prayedDayNumber) completedDays.clear();
     const requestedDay = Number(day);
     const selectedDay =
         dayRows.find((item) => item.day_number === requestedDay) ||
@@ -78,6 +83,7 @@ export default defineEventHandler(async (event) => {
 
     return {
         ...prayerRow,
+        showPreview: Boolean(prayerRow.show_preview),
         isDraft,
         showTitleInThumbnail: prayerRow.show_title_in_thumbnail !== 0,
         body: composedBlocks.length
@@ -100,7 +106,7 @@ export default defineEventHandler(async (event) => {
         isAdded: Boolean(prayerRow.added_user_id),
         totalDays: dayRows.length || 1,
         completedDays: [...completedDays],
-        isPrayed: completedDays.size >= (dayRows.length || 1),
+        isPrayed: Boolean(prayerRow.prayedDayNumber),
         days: dayRows.map((item) => ({
             dayNumber: item.day_number,
             title: item.title,

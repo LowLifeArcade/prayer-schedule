@@ -149,6 +149,9 @@
                 <footer class="prayer-byline">
                     <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
                     <strong>{{ creatorName }}</strong>
+                    <span v-if="data.prayerCount" class="prayer-count">
+                        Prayed {{ data.prayerCount }} {{ data.prayerCount === 1 ? 'time' : 'times' }}
+                    </span>
                     <time v-if="createdDate" :datetime="createdDate.toISOString()">
                         {{ dateFormatter.format(createdDate) }}
                     </time>
@@ -236,7 +239,8 @@ const prayerCardStyle = computed(() => ({
     viewTransitionName: activePrayerTransitionId.value === String(prayerId) ? toPrayerTransitionName(prayerId) : 'none',
 }));
 
-const isSelectedDayComplete = computed(() => data.value?.completedDays?.includes(selectedDayNumber.value));
+usePrayerReset(() => { if (!isEditing.value) void refresh(); });
+const isSelectedDayComplete = computed(() => data.value?.prayedDayNumber === selectedDayNumber.value);
 const contextActions = computed(() => {
     const actions = [];
 
@@ -692,6 +696,7 @@ async function onRestart() {
 
     .prayer-byline {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 1rem;
         margin-top: 3.2rem;
@@ -701,6 +706,11 @@ async function onRestart() {
 
         strong {
             overflow-wrap: anywhere;
+        }
+
+        .prayer-count {
+            color: var(--color-text-muted);
+            white-space: nowrap;
         }
 
         time {

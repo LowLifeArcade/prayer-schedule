@@ -6,8 +6,9 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
     async create(prayer: PrayerWriteRecord) {
         const statements = [
             this.d1
-                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview) VALUES (?, ?, ?, ?, ?, ?, ?)')
-                .bind(prayer.id, prayer.title, prayer.userId, prayer.visibility, prayer.draftVisibility, prayer.showTitleInThumbnail ? 1 : 0, prayer.preview),
+                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview, description, category, show_preview) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .bind(prayer.id, prayer.title, prayer.userId, prayer.visibility, prayer.draftVisibility, prayer.showTitleInThumbnail ? 1 : 0,
+                    prayer.preview, prayer.description, prayer.category, Number(prayer.showPreview)),
             this.d1.prepare('INSERT INTO prayer_bodies (prayer_id, body) VALUES (?, ?)').bind(prayer.id, prayer.serializedBody),
             this.d1
                 .prepare(`
@@ -34,7 +35,8 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
         const statements = [
             this.d1
                 .prepare(`UPDATE prayers
-                    SET title = ?, preview = ?, updated_at = unixepoch(), visibility = ?, draft_visibility = ?, show_title_in_thumbnail = ?
+                    SET title = ?, preview = ?, updated_at = unixepoch(), visibility = ?, draft_visibility = ?, show_title_in_thumbnail = ?,
+                        description = ?, category = ?, show_preview = ?
                     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`)
                 .bind(
                     prayer.title,
@@ -42,12 +44,17 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
                     prayer.visibility,
                     prayer.draftVisibility,
                     prayer.showTitleInThumbnail ? 1 : 0,
+                    prayer.description,
+                    prayer.category,
+                    Number(prayer.showPreview),
                     prayer.id,
                     prayer.userId,
                 ),
             this.d1.prepare('UPDATE prayer_bodies SET body = ? WHERE prayer_id = ?').bind(prayer.serializedBody, prayer.id),
             this.d1.prepare('DELETE FROM prayer_days WHERE prayer_id = ?').bind(prayer.id),
-            this.d1.prepare('DELETE FROM prayer_progress WHERE user_id = ? AND prayer_id = ?').bind(prayer.userId, prayer.id),
+            // Keep existing completion when an owner changes the public listing.
+            this.d1.prepare('DELETE FROM prayer_progress WHERE user_id = ? AND prayer_id = ? AND day_number > ?')
+                .bind(prayer.userId, prayer.id, Math.max(1, prayer.days.length)),
             ...this.dayStatements(prayer),
         ];
         const [result] = await this.d1.batch(statements);

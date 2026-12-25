@@ -9,6 +9,7 @@ export default defineEventHandler(async () => {
     const ownedPrayerIds = `SELECT id FROM prayers WHERE user_id IN (${placeholders})`;
 
     const statements = [
+        d1.prepare(`DELETE FROM prayer_daily_marks WHERE user_id IN (${placeholders}) OR prayer_id IN (${ownedPrayerIds})`).bind(...userIds, ...userIds),
         d1.prepare(`DELETE FROM prayer_progress WHERE user_id IN (${placeholders}) OR prayer_id IN (${ownedPrayerIds})`).bind(...userIds, ...userIds),
         d1.prepare(`DELETE FROM prayer_positions WHERE user_id IN (${placeholders}) OR prayer_id IN (${ownedPrayerIds})`).bind(...userIds, ...userIds),
         d1.prepare(`DELETE FROM prayer_days WHERE prayer_id IN (${ownedPrayerIds})`).bind(...userIds),

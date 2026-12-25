@@ -1,3 +1,5 @@
+import type { PrayerMetadata } from './discovery';
+
 export type PrayerVisibility = 'private' | 'public';
 export type PrayerContentMode = 'static' | 'dynamic';
 
@@ -41,7 +43,7 @@ export interface PrayerDayInput {
     contentMode: PrayerContentMode;
 }
 
-export interface PrayerWritePayload {
+export interface PrayerWritePayload extends Partial<PrayerMetadata> {
     isDraft?: boolean;
     title: string;
     body?: string;
@@ -52,7 +54,7 @@ export interface PrayerWritePayload {
     showTitleInThumbnail?: boolean;
 }
 
-export interface NormalizedPrayerWritePayload {
+export interface NormalizedPrayerWritePayload extends PrayerMetadata {
     draftVisibility: PrayerVisibility | null;
     title: string;
     body: string;
@@ -86,7 +88,7 @@ export interface PrayerEditorContentBlock {
     days: PrayerDynamicContentDay[];
 }
 
-export interface PrayerEditorState {
+export interface PrayerEditorState extends PrayerMetadata {
     title: string;
     body: string;
     isPublic: boolean;
@@ -97,7 +99,7 @@ export interface PrayerEditorState {
     days: PrayerEditorDay[];
 }
 
-export interface PrayerEditorLoadInput {
+export interface PrayerEditorLoadInput extends Partial<PrayerMetadata> {
     id: string;
     title?: string;
     visibility?: PrayerVisibility;
@@ -133,6 +135,8 @@ export interface PrayerListDay {
 }
 
 export interface PrayerSummary {
+    prayedDayNumber: number | null;
+    prayerCount: number;
     isDraft: boolean;
     id: string;
     title: string;
@@ -152,7 +156,7 @@ export interface PrayerSummary {
     hasDynamicContent: boolean;
 }
 
-export interface PublicPrayerSummary {
+export interface PublicPrayerSummary extends PrayerMetadata {
     id: string;
     title: string;
     showTitleInThumbnail: boolean;
@@ -162,6 +166,10 @@ export interface PublicPrayerSummary {
     isAdded: boolean;
     isOwner: boolean;
     readPreview: string;
+    creatorAvatar: string | null;
+    imageUrl: string | null;
+    prayerCount: number;
+    listCount: number;
 }
 
 export interface PrayerContentEnvelope {

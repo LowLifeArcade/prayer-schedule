@@ -1,51 +1,8 @@
-import { getReadablePreview } from '~~/shared/prayer';
+import { listPublicPrayers } from '../../repositories/public-prayers';
 
 export default defineEventHandler(async (event) => {
     const { user } = await getUserSession(event);
-    const userId = user?.uid ?? null;
-
-    const db = useDatabase();
-    const prayers = await db.sql`
-        SELECT
-            p.id,
-            p.title,
-            p.show_title_in_thumbnail,
-            p.preview,
-            p.user_id,
-            u.name AS creator_name,
-            pb.body,
-            COUNT(pd.day_number) AS total_days,
-            MAX(CASE WHEN pp.user_id IS NULL THEN 0 ELSE 1 END) AS is_added
-        FROM prayers p
-        JOIN prayer_bodies pb
-            ON pb.prayer_id = p.id
-        LEFT JOIN users u
-            ON u.uid = p.user_id
-        LEFT JOIN prayer_days pd
-            ON pd.prayer_id = p.id
-        LEFT JOIN prayer_positions pp
-            ON pp.prayer_id = p.id
-            AND pp.user_id = ${userId}
-        WHERE p.visibility = 'public'
-            AND p.deleted_at IS NULL
-        GROUP BY p.id
-        ORDER BY p.updated_at DESC, p.created_at DESC
-    `;
-
-    if (!prayers.success) {
-        console.error({ error: prayers.error });
-        throw createError({ message: 'There was a problem getting public prayers', statusCode: 400 });
-    }
-
-    return (prayers.rows || []).map((prayer) => ({
-        id: prayer.id,
-        title: prayer.title,
-        showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,
-        preview: prayer.preview,
-        creatorName: prayer.creator_name,
-        totalDays: prayer.total_days || 1,
-        isAdded: Boolean(prayer.is_added),
-        isOwner: Boolean(user && prayer.user_id === user.uid),
-        readPreview: getReadablePreview(prayer.body, typeof prayer.preview === 'string' ? prayer.preview : ''),
-    }));
+    const db = (await useDatabase().getInstance()) as D1Database;
+    setHeader(event, 'Cache-Control', 'private, no-store');
+    return listPublicPrayers(db, user?.uid ?? null);
 });

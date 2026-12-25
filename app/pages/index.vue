@@ -30,7 +30,7 @@
             </label>
             <button
                 type="button"
-                :disabled="markingAll || !displayedPrayers.some(isCurrentDayComplete)"
+                :disabled="markingAll || !displayedPrayers.some((item) => item.isPrayed)"
                 @click="onMarkAllCurrentDaysNotPrayed"
             >
                 <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -90,6 +90,7 @@ const { ocrStatus, clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePr
 const { activePrayerTransitionId, prefetchPrayerDetail, prefetchPrayerDetails, toPrayerTransitionName } = usePrayerDetailCache();
 
 const { data: prayers, pending, refresh, execute } = await useFetch<PrayerSummary[]>('/api/prayers');
+usePrayerReset(() => { if (loggedIn.value) void refresh(); });
 const displayedPrayers = ref<PrayerSummary[]>([]);
 const searchQuery = ref('');
 const sortPrayers = (items: PrayerSummary[] = []) => [...items].sort((a, b) => a.pos - b.pos);
@@ -238,29 +239,22 @@ function onDaySelect(prayerId: string, dayNumber: number) {
     onPrayerClick(prayerId, dayNumber);
 }
 
-function isCurrentDayComplete(item: PrayerSummary) {
-    const currentDayNumber = Number(item.currentDayNumber || 1);
-    const currentDay = item.days?.find((day) => Number(day.dayNumber) === currentDayNumber);
-
-    return currentDay?.isComplete ?? item.isPrayed;
-}
-
 function getProgressMenuLabel(item: PrayerSummary) {
-    return isCurrentDayComplete(item) ? 'Mark not prayed' : 'Mark prayed';
+    return item.isPrayed ? 'Mark not prayed' : 'Mark prayed';
 }
 
 async function setPrayerCurrentDayProgress(item: PrayerSummary, isComplete: boolean) {
     await $fetch(`/api/prayer/${item.id}/progress`, {
         method: 'post',
         body: {
-            dayNumber: item.currentDayNumber || 1,
+            dayNumber: item.prayedDayNumber || item.currentDayNumber || 1,
             isComplete,
         },
     });
 }
 
 async function onTogglePrayerProgress(item: PrayerSummary) {
-    const shouldComplete = !isCurrentDayComplete(item);
+    const shouldComplete = !item.isPrayed;
 
     closeMenu();
     await setPrayerCurrentDayProgress(item, shouldComplete);
@@ -294,7 +288,7 @@ const markingAll = ref(false);
 async function onMarkAllCurrentDaysNotPrayed() {
     if (markingAll.value) return;
     closeMenu();
-    const items = displayedPrayers.value.filter(isCurrentDayComplete);
+    const items = displayedPrayers.value.filter((item) => item.isPrayed);
     markingAll.value = true;
     try {
         await Promise.all(items.map((item) => setPrayerCurrentDayProgress(item, false)));

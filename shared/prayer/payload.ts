@@ -35,6 +35,9 @@ export function normalizePrayerWritePayload(input: PrayerWritePayload): Normaliz
     return {
         title,
         body,
+        description: optionalText(input.description) || '',
+        category: optionalText(input.category) || '',
+        showPreview: input.showPreview === true,
         serializedBody,
         preview: previewSource.substring(0, 200),
         days,

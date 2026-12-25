@@ -1,4 +1,4 @@
-import { getFirstContentImageUrl, parseContentBlocks, renderContentBlocks } from '~~/shared/prayer';
+import { prayerDate, getFirstContentImageUrl, parseContentBlocks, renderContentBlocks } from '~~/shared/prayer';
 
 interface PrayerListRow {
     id: string;
@@ -6,6 +6,8 @@ interface PrayerListRow {
     user_id: string;
     visibility: string;
     isDraft: number;
+    prayedDayNumber: number | null;
+    prayerCount: number;
     show_title_in_thumbnail: number;
     preview: string;
     body: string;
@@ -38,6 +40,8 @@ export default defineEventHandler(async (event) => {
     // use KV to cache
     const prayers = await db.sql`
         SELECT
+            mark.day_number AS prayedDayNumber,
+            (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
             p.id, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
         FROM prayers p
         JOIN prayer_bodies pb
@@ -45,6 +49,8 @@ export default defineEventHandler(async (event) => {
         JOIN prayer_positions pp
             ON pp.prayer_id = p.id
             AND pp.user_id = ${session.user.uid}
+        LEFT JOIN prayer_daily_marks mark
+            ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date = ${prayerDate(new Date())}
         WHERE p.deleted_at IS NULL
             AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id)
     `;
@@ -102,6 +108,7 @@ export default defineEventHandler(async (event) => {
         const completedDays = new Set(
             (completedByPrayer.get(prayer.id) || []).map((item) => item.day_number).filter((dayNumber) => availableDayNumbers.has(dayNumber)),
         );
+        if (prayerDays.length <= 1 && !prayer.prayedDayNumber) completedDays.clear();
         const currentDay = prayerDays.find((day) => !completedDays.has(day.day_number)) || prayerDays.at(-1);
         const composedBlocks = parseContentBlocks(prayer.body);
         const contentImageUrl = getFirstContentImageUrl(composedBlocks, currentDay?.body || prayer.body);
@@ -121,7 +128,7 @@ export default defineEventHandler(async (event) => {
             })),
             totalDays: prayerDays.length || 1,
             completedDays: completedDays.size,
-            isPrayed: completedDays.size >= (prayerDays.length || 1),
+            isPrayed: Boolean(prayer.prayedDayNumber),
             currentDayNumber: currentDay?.day_number || 1,
             currentDayPreview: composedBlocks.length
                 ? composedPreview

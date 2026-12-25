@@ -26,6 +26,9 @@ export function createPrayerEditorState(): PrayerEditorState {
         title: '',
         body: '',
         isPublic: false,
+        description: '',
+        category: '',
+        showPreview: false,
         showTitleInThumbnail: true,
         isMultiDay: false,
         dayCount: 2,
@@ -67,22 +70,19 @@ export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
 }
 
 export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
-    if (!prayer.isMultiDay) {
-        return {
-            title: prayer.title,
-            body: '',
-            visibility: prayer.isPublic ? ('public' as const) : ('private' as const),
-            showTitleInThumbnail: prayer.showTitleInThumbnail,
-            contentBlocks: serializeEditorContentBlocks(prayer),
-        };
-    }
-
-    syncPrayerEditorDays(prayer);
-    return {
+    if (prayer.isMultiDay) syncPrayerEditorDays(prayer);
+    const base = {
         title: prayer.title,
+        description: prayer.description,
+        category: prayer.category,
+        showPreview: prayer.showPreview,
         visibility: prayer.isPublic ? ('public' as const) : ('private' as const),
         showTitleInThumbnail: prayer.showTitleInThumbnail,
         contentBlocks: serializeEditorContentBlocks(prayer),
+    };
+    if (!prayer.isMultiDay) return { ...base, body: '' };
+    return {
+        ...base,
         days: prayer.days.map((day) => ({
             dayNumber: day.dayNumber,
             title: day.title,
@@ -111,6 +111,9 @@ export function usePrayerEditor() {
     function load(value: PrayerEditorLoadInput) {
         const dayCount = Math.max(value.days?.length || 0, 2);
         prayer.title = value.title || '';
+        prayer.description = value.description || '';
+        prayer.category = value.category || '';
+        prayer.showPreview = Boolean(value.showPreview);
         prayer.isPublic = value.visibility === 'public';
         prayer.showTitleInThumbnail = value.showTitleInThumbnail !== false;
         prayer.isMultiDay = Boolean(value.days?.length);

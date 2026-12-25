@@ -1,0 +1,196 @@
+import { test, expect } from '@playwright/test';
+import { resetTestData, loginAs, createPrayer, waitForHydration } from './helpers';
+
+const listing = {
+    title: 'Evening Litany',
+    category: 'Litanies',
+    description: 'For the close of the day.',
+    showPreview: true,
+    visibility: 'public',
+    contentBlocks: [{ type: 'static', body: 'Grant us peace.' }],
+};
+test.beforeEach(async ({ context }) => {
+    await resetTestData(context.request);
+    await loginAs(context.request);
+});
+
+test('listing fields survive drafts and publication, and editing preserves prayer progress', async ({ page, context }) => {
+    const api = context.request;
+    const draft = await createPrayer(api, { ...listing, isDraft: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/prayer/${draft.id}/edit`);
+    await waitForHydration(page);
+    const description = page.getByLabel('Description', { exact: true });
+    await expect(description).toHaveValue(listing.description);
+    await expect(description).toHaveAttribute('maxlength', '280');
+    await expect(page.getByLabel('Category')).toHaveValue('Litanies');
+    await expect(page.getByRole('switch', { name: 'Show prayer preview' })).toBeChecked();
+    await description.fill('An evening prayer for families.');
+    await page.getByLabel('Category').selectOption('Daily prayers');
+    await page.getByText('Show prayer preview', { exact: true }).click();
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL('/');
+    const path = `/api/prayer/${draft.id}`;
+    expect(await (await api.get(path)).json()).toMatchObject({
+        category: 'Daily prayers', description: 'An evening prayer for families.', showPreview: false,
+    });
+    expect((await api.post(path + '/progress', { data: { dayNumber: 1 } })).ok()).toBe(true);
+    expect((await api.put(path, { data: listing })).ok()).toBe(true);
+    expect(await (await api.get('/api/prayers')).json()).toContainEqual(expect.objectContaining({ id: draft.id, isPrayed: true }));
+    for (const invalid of [{ description: 'a'.repeat(281) }, { category: 'Unknown' }]) {
+        expect((await api.put(path, { data: { ...listing, ...invalid } })).status()).toBe(422);
+    }
+    expect(await (await api.get(path)).json()).toMatchObject({ category: 'Litanies', description: listing.description });
+});
+
+test('counts a prayer once per person across days and removes only their mark on undo', async ({ context }) => {
+    const api = context.request;
+    const item = await createPrayer(api, { ...listing, days: [{ dayNumber: 1 }, { dayNumber: 2 }] });
+    const path = `/api/prayer/${item.id}`;
+    const mark = (dayNumber: number, isComplete = true) => api.post(path + '/progress', { data: { dayNumber, isComplete } });
+    const summary = async () => (await (await api.get('/api/prayers/public')).json()).find((row: { id: string }) => row.id === item.id);
+    expect(await summary()).toMatchObject({ listCount: 0, prayerCount: 0, totalDays: 2, isOwner: true });
+    await loginAs(api, 'member');
+    expect((await mark(1)).status()).toBe(404);
+    for (const listName of ['default', 'default', 'second']) {
+        expect((await api.post(path + '/add', { data: { listName } })).ok()).toBe(true);
+    }
+    expect((await mark(3)).status()).toBe(404);
+    for (const day of [1, 1, 2]) expect((await mark(day)).ok()).toBe(true);
+    expect(await summary()).toMatchObject({ listCount: 1, prayerCount: 1, totalDays: 2 });
+    await loginAs(api);
+    expect((await mark(1)).ok()).toBe(true);
+    expect(await summary()).toMatchObject({ prayerCount: 2 });
+    await loginAs(api, 'member');
+    for (let n = 0; n < 2; n++) expect((await mark(2, false)).ok()).toBe(true);
+    expect(await summary()).toMatchObject({ prayerCount: 1 });
+    await api.delete('/api/prayer', { params: { id: item.id } });
+    expect(await summary()).toMatchObject({ listCount: 0, isAdded: false });
+    await context.clearCookies();
+    expect((await mark(1)).status()).toBe(401);
+    expect(await summary()).toMatchObject({ prayerCount: 1, isOwner: false, isAdded: false });
+});
+
+test('only public prayers expose embedded covers', async ({ context }) => {
+    const api = context.request;
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const item = await createPrayer(api, { ...listing, contentBlocks: [{ type: 'image', imageUrl: png }, ...listing.contentBlocks] });
+    const path = `/api/prayer/${item.id}`;
+    const result = await (await api.get('/api/prayers/public')).json();
+    expect(result).toContainEqual(expect.objectContaining({ id: item.id, imageUrl: path + '/cover' }));
+    expect(JSON.stringify(result)).not.toContain(png);
+    const cover = await api.get(path + '/cover');
+    expect(cover.headers()['content-type']).toContain('image/png');
+    expect(await cover.body()).toEqual(Buffer.from(png.split(',')[1]!, 'base64'));
+    for (const state of [{ visibility: 'private' }, { isDraft: true }]) {
+        const hidden = await createPrayer(api, { ...listing, ...state });
+        const url = `/api/prayer/${hidden.id}`;
+        expect((await api.get(url + '/cover')).status()).toBe(404);
+    }
+    await api.delete('/api/prayer', { params: { id: item.id } });
+    expect((await api.get(path + '/cover')).status()).toBe(404);
+    expect((await api.post(path + '/progress', { data: { dayNumber: 1 } })).status()).toBe(404);
+});
+
+test('visitors can browse, filter and preview, members can add from a tile', async ({ page, context }) => {
+    const api = context.request;
+    await createPrayer(api, listing);
+    await createPrayer(api, { ...listing, title: 'Prayer for the sick', category: 'Intercession', showPreview: false });
+    await createPrayer(api, { ...listing, title: 'Morning prayer', description: '', category: '', showPreview: false });
+    await context.clearCookies();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/prayers/public');
+    await waitForHydration(page);
+    const tile = page.locator('article').filter({ hasText: listing.title });
+    await expect(tile).toContainText(listing.description);
+    await expect(tile).toContainText('Grant us peace.');
+    await expect(tile).toContainText('Test Owner');
+    await expect(tile.getByRole('img', { name: 'Prayed 0 times' })).toBeVisible();
+    await expect(page.locator('article').filter({ hasText: 'Prayer for the sick' })).not.toContainText('Grant us peace.');
+    await expect(page.locator('article').filter({ hasText: 'Morning prayer' })).toContainText('Grant us peace.');
+    await page.getByRole('button', { name: 'Litanies', exact: true }).click();
+    await expect(page.getByText('Prayer for the sick', { exact: true })).toBeHidden();
+    await page.getByRole('searchbox').fill('no-match-xyz');
+    await expect(page.getByText('No matching prayers.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await tile.getByRole('button', { name: 'Preview Evening Litany' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Grant us peace.');
+    await page.keyboard.press('Escape');
+    await loginAs(api, 'member');
+    await page.reload();
+    await waitForHydration(page);
+    await tile.getByRole('button', { name: /Add to my prayers/ }).click();
+    await expect(tile.getByRole('button', { name: /Remove from prayers/ })).toHaveText('1');
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(tile).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('handles a longer gallery and later-day thumbnails without exposing draft metadata', async ({ context, page }) => {
+    const api = context.request;
+    const group = 'Discovery gallery';
+    for (let i = 0; i < 19; i++) {
+        await createPrayer(api, { ...listing, title: group + ' ' + i, description: 'x'.repeat(280) });
+    }
+    const item = await createPrayer(api, {
+        ...listing, title: group + ' Novena', category: 'Novenas',
+        days: [{ dayNumber: 1 }, { dayNumber: 2, imageUrl: 'https://example.com/day.jpg', thumbnailImageUrl: 'https://example.com/thumb.jpg' }],
+    });
+    await createPrayer(api, { ...listing, title: group + ' Draft', isDraft: true });
+    await page.route('https://example.com/**', (route) => route.abort());
+    await page.setViewportSize({ width: 1440, height: 880 });
+    await page.goto('/prayers/public');
+    await waitForHydration(page);
+    await page.getByRole('searchbox').fill(group);
+    await expect(page.locator('.tile')).toHaveCount(18);
+    await page.getByRole('button', { name: 'Show more prayers' }).click();
+    await expect(page.locator('.tile')).toHaveCount(20);
+    await expect(page.getByText(group + ' Draft')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Multi-day', exact: true }).click();
+    await expect(page.locator('.tile')).toHaveCount(1);
+    await expect(page.locator('.tile')).toContainText('Novena');
+    const library = await (await api.get('/api/prayers/public')).json();
+    expect(library).toContainEqual(expect.objectContaining({ id: item.id, imageUrl: 'https://example.com/thumb.jpg' }));
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});
+
+test('reader and list update the public prayed total, including bulk undo', async ({ page, context }) => {
+    const item = await createPrayer(context.request, listing);
+    const path = `/prayer/${item.id}`;
+    const tile = page.locator('.tile').filter({ hasText: listing.title });
+    const card = page.locator('.prayer').filter({ hasText: listing.title });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    await waitForHydration(page);
+    await page.getByRole('button', { name: 'Mark prayed', exact: true }).click();
+    await expect(card.locator('.prayed-badge')).toBeVisible();
+    await page.goto('/prayers/public');
+    await expect(tile.getByRole('img', { name: 'Prayed 1 time' })).toBeVisible();
+    await page.goto(path);
+    await waitForHydration(page);
+    await expect(page.locator('.prayer-byline')).toContainText('Prayed 1 time');
+    await page.getByRole('button', { name: 'Mark not prayed', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Mark prayed', exact: true })).toBeVisible();
+    await page.goto('/');
+    await waitForHydration(page);
+    await card.getByRole('button', { name: 'Prayer actions' }).click();
+    await page.getByRole('menuitem', { name: 'Mark prayed' }).click();
+    await expect(card.locator('.prayed-badge')).toBeVisible();
+    await page.getByRole('button', { name: 'Mark all not prayed' }).click();
+    await expect(card.locator('.prayed-badge')).toHaveCount(0);
+    await page.goto('/prayers/public');
+    await expect(tile.getByRole('img', { name: 'Prayed 0 times' })).toBeVisible();
+});
+
+test('an open list requests fresh markers at 2 am Pacific without a reload', async ({ page, context }) => {
+    const item = await createPrayer(context.request, listing);
+    await context.request.post(`/api/prayer/${item.id}/progress`, { data: { dayNumber: 1 } });
+    await page.clock.install({ time: new Date('2026-08-01T08:59:00Z') });
+    await page.goto('/');
+    await waitForHydration(page);
+    await expect(page.locator('.prayed-badge')).toBeVisible();
+    const updated = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/prayers');
+    await page.clock.fastForward(61000);
+    expect((await updated).ok()).toBe(true);
+});
