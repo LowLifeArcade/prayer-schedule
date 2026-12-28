@@ -49,6 +49,7 @@ it('preserves past counts and novena progress across the cutoff and same-day und
         await recordProgress(db, 'owner', 'p', 2, true, false, after);
         expect(dates()).toEqual(['2026-10-31', '2026-11-01']);
         expect(days()).toEqual([1, 2]);
+        expect(sql.prepare('SELECT max(prayed_at) AS latest FROM prayer_daily_marks').get()?.latest).toBe(after.getTime());
         await recordProgress(db, 'owner', 'p', 2, false, false, after);
         expect(dates()).toEqual(['2026-10-31']);
         expect(days()).toEqual([1]);

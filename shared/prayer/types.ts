@@ -145,6 +145,7 @@ export interface PrayerListDay {
 
 export interface PrayerSummary {
     prayedDayNumber: number | null;
+    prayedAt: number | null;
     prayerCount: number;
     isDraft: boolean;
     id: string;

@@ -5,46 +5,75 @@
             class="overlay"
             @click="openMenuId = null"
         ></div>
-        <PrayerNavigation
-            v-if="!showAddPrayerForm"
-            active="home"
-            :searchable="loggedIn"
-            :search-query="searchQuery"
-            :show-mark-all-not-prayed="loggedIn"
-            @search="searchQuery = $event"
-            @mark-all-not-prayed="onMarkAllCurrentDaysNotPrayed"
-        />
-        <HomeGuestView v-if="!loggedIn" />
         <div
-            v-if="loggedIn && !showAddPrayerForm"
-            class="prayer-list-tools"
-            role="group"
-            aria-label="Prayer list tools"
+            v-if="!showAddPrayerForm"
+            class="prayer-list-header"
         >
-            <label class="list-search">
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <circle cx="10.5" cy="10.5" r="7" />
-                    <path d="m16 16 5 5" />
-                </svg>
-                <input v-model="searchQuery" type="search" aria-label="Search prayers" placeholder="Search prayers" />
-            </label>
-            <button
-                type="button"
-                :disabled="markingAll || !displayedPrayers.some((item) => item.isPrayed)"
-                @click="onMarkAllCurrentDaysNotPrayed"
+            <PrayerNavigation
+                active="home"
+                :searchable="loggedIn"
+                :search-query="searchQuery"
+                :show-mark-all-not-prayed="loggedIn"
+                @search="searchQuery = $event"
+                @mark-all-not-prayed="onMarkAllCurrentDaysNotPrayed"
+            />
+            <div
+                v-if="loggedIn"
+                class="prayer-list-tools"
+                role="group"
+                aria-label="Prayer list tools"
             >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8" />
-                </svg>
-                Mark all not prayed
-            </button>
+                <label class="list-search">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <circle cx="10.5" cy="10.5" r="7" />
+                        <path d="m16 16 5 5" />
+                    </svg>
+                    <input v-model="searchQuery" type="search" aria-label="Search prayers" placeholder="Search prayers" />
+                </label>
+                <button
+                    type="button"
+                    :disabled="markingAll || !displayedPrayers.some((item) => item.isPrayed)"
+                    @click="onMarkAllCurrentDaysNotPrayed"
+                >
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8" />
+                    </svg>
+                    Mark all not prayed
+                </button>
+            </div>
+            <div
+                v-if="loggedIn && bookmarkedPrayer && bookmark"
+                class="prayer-chips"
+                role="group"
+                aria-label="Prayer shortcuts"
+            >
+                <button
+                    type="button"
+                    :title="bookmarkedPrayer.title"
+                    @click="onPrayerClick(bookmark.id, bookmark.day)"
+                >
+                    <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                    >
+                        <path d="M6 3h12v18l-6-4-6 4z" />
+                    </svg>
+                    Go to bookmark
+                </button>
+            </div>
         </div>
+        <HomeGuestView v-if="!loggedIn" />
         <PrayerList
             v-show="loggedIn && !showAddPrayerForm"
             v-model="filteredPrayers"
             v-model:open-menu-id="openMenuId"
             :active-prayer-transition-id="activePrayerTransitionId"
             :search-query="searchQuery"
+            :bookmark="bookmark"
+            @toggle-bookmark="onToggleBookmark"
             :actions="prayerListActions"
             @add="openPrayerEditor"
         />
@@ -97,6 +126,10 @@ usePrayerReset(function refreshAfterReset() {
 });
 
 const displayedPrayers = ref<PrayerSummary[]>([]);
+const { bookmark, toggleBookmark, clearBookmark } = usePrayerBookmark();
+const bookmarkedPrayer = computed(() =>
+    displayedPrayers.value.find((item) => !item.isDraft && item.id === bookmark.value?.id),
+);
 const searchQuery = ref('');
 
 function sortPrayers(items: PrayerSummary[] = []) {
@@ -271,11 +304,25 @@ async function setPrayerCurrentDayProgress(item: PrayerSummary, isComplete: bool
     });
 }
 
+function onToggleBookmark(item: PrayerSummary) {
+    closeMenu();
+    if (bookmark.value?.id === item.id) {
+        clearBookmark(item.id);
+        return;
+    }
+
+    toggleBookmark(item.id, item.currentDayNumber || 1);
+}
+
 async function onTogglePrayerProgress(item: PrayerSummary) {
     const shouldComplete = !item.isPrayed;
 
     closeMenu();
     await setPrayerCurrentDayProgress(item, shouldComplete);
+    if (shouldComplete) {
+        clearBookmark(item.id, item.currentDayNumber || 1);
+    }
+
     await refresh();
 }
 
@@ -372,6 +419,7 @@ async function onDelete(id: string) {
             },
         });
 
+        clearBookmark(id);
         prayers.value = (prayers.value || []).filter((prayer) => prayer.id !== id);
         displayedPrayers.value = displayedPrayers.value.filter((prayer) => prayer.id !== id);
     } catch (error) {

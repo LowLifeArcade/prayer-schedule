@@ -41,6 +41,7 @@
                 <NuxtLink to="/about">About</NuxtLink>
             </nav>
 
+            <slot name="bookmark" />
             <button
                 class="icon-button desktop-account-trigger"
                 type="button"
@@ -108,6 +109,7 @@
                             <path d="m16 16 5 5" />
                         </svg>
                     </button>
+                    <slot name="bookmark" />
                     <slot name="reader-actions" />
                     <button
                         v-if="showMarkAllNotPrayed || contextActions.length"

@@ -21,6 +21,27 @@
             @previous-search-match="movePrayerSearchMatch(-1)"
             @next-search-match="movePrayerSearchMatch(1)"
         >
+            <template #bookmark>
+                <button
+                    v-if="data.isAdded && !data.isDraft"
+                    type="button"
+                    class="prayer-details-trigger"
+                    :aria-pressed="isBookmarked"
+                    :aria-label="isBookmarked ? 'Remove bookmark' : 'Bookmark this place'"
+                    :title="isBookmarked ? 'Remove bookmark' : 'Bookmark this place'"
+                    @click="bookmarkHere"
+                >
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+                        <path
+                            d="M6 3h12v18l-6-4-6 4z"
+                            :fill="isBookmarked ? 'currentColor' : 'none'"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </button>
+            </template>
             <template #reader-actions>
                 <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
             </template>
@@ -162,10 +183,14 @@
                 <button
                     class="done-btn"
                     :class="{ complete: isSelectedDayComplete }"
+                    :disabled="loadingList || savingProgress"
                     @click="onDone"
                 >
                     {{ isSelectedDayComplete ? 'Mark not prayed' : 'Mark prayed' }}
                 </button>
+                <small v-if="!isSelectedDayComplete && neighbors.unprayed">
+                    Next: {{ neighbors.unprayed.title }}
+                </small>
             </div>
 
             <div class="actions">
@@ -247,7 +272,9 @@ import { formatPrayerTitle, variantLabel } from '~~/shared/prayer';
 // https://www.npmjs.com/package/@chenglou/pretext
 const route = useRoute();
 const prayerId = route.params.prayerId;
-const { neighbors, move, onTouchStart, onTouchEnd, cancelSwipe } = usePrayerNavigation(prayerId);
+const savingProgress = ref(false);
+const { neighbors, loadingList, refreshList, move, onTouchStart, onTouchEnd, cancelSwipe } =
+    usePrayerNavigation(prayerId);
 const requestedDayNumber = computed(() => route.query.day || null);
 const { activePrayerTransitionId, getCachedPrayerDetail, setCachedPrayerDetail, toPrayerTransitionName } = usePrayerDetailCache();
 const { data, pending, refresh } = useFetch(`/api/prayer/${prayerId}`, {
@@ -272,6 +299,41 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', ti
 const createdDate = computed(() => data.value?.created_at == null ? null : new Date(data.value.created_at * 1000));
 const readerTitle = computed(() => formatPrayerTitle(data.value?.title || 'Prayer', data.value?.selectedDayTitle));
 const selectedDayNumber = computed(() => Number(route.query.day || data.value?.selectedDayNumber || 1));
+
+const { bookmark, bookmarkOnLeave, toggleBookmark, clearBookmark } = usePrayerBookmark();
+let removedDay;
+
+const isBookmarked = computed(() => bookmark.value?.id === prayerId && bookmark.value.day === selectedDayNumber.value);
+
+function bookmarkHere() {
+    removedDay = isBookmarked.value ? selectedDayNumber.value : undefined;
+    toggleBookmark(prayerId, selectedDayNumber.value, Math.max(0, window.scrollY));
+}
+
+onMounted(function restoreBookmark() {
+    if (!isBookmarked.value || !bookmark.value.offset) {
+        return;
+    }
+
+    const offset = bookmark.value.offset;
+    // Wait for the reader content and the router's initial scroll reset.
+    let frame;
+    const stop = watchEffect(function waitForContent() {
+        if (pending.value || !data.value || !isBookmarked.value) {
+            return;
+        }
+
+        frame = requestAnimationFrame(function afterLayout() {
+            frame = requestAnimationFrame(function restoreAfterNavigation() {
+                stop();
+                if (isBookmarked.value) {
+                    window.scrollTo(0, offset);
+                }
+            });
+        });
+    });
+    onBeforeUnmount(() => cancelAnimationFrame(frame));
+});
 
 const { loggedIn } = useUserSession();
 const router = useRouter();
@@ -336,6 +398,31 @@ const contextActions = computed(() => {
     return actions;
 });
 const unit = computed(() => data.value?.hasVariants ? 'Variant' : 'Day');
+function rememberUnfinishedPrayer() {
+    if (
+        !data.value?.isAdded ||
+        data.value.isDraft ||
+        isEditing.value ||
+        pending.value ||
+        savingProgress.value ||
+        isSelectedDayComplete.value ||
+        removedDay === selectedDayNumber.value
+    ) {
+        return;
+    }
+
+    bookmarkOnLeave(prayerId, selectedDayNumber.value, Math.max(0, window.scrollY));
+}
+
+onBeforeRouteLeave(rememberUnfinishedPrayer);
+onBeforeRouteUpdate(function leavingForAnotherPrayer(to, from) {
+    if (to.params.prayerId !== from.params.prayerId) {
+        rememberUnfinishedPrayer();
+    }
+});
+onMounted(() => window.addEventListener('pagehide', rememberUnfinishedPrayer));
+onBeforeUnmount(() => window.removeEventListener('pagehide', rememberUnfinishedPrayer));
+
 const dayLabel = computed(() => {
     if (!data.value?.totalDays || data.value.totalDays <= 1) {
         return 'Prayer';
@@ -551,27 +638,38 @@ async function onDayChange(dayNumber) {
 }
 
 async function onDone() {
+    if (savingProgress.value) {
+        return;
+    }
+
+    savingProgress.value = true;
     const shouldComplete = !isSelectedDayComplete.value;
+    try {
+        await $fetch(`/api/prayer/${prayerId}/progress`, {
+            method: 'post',
+            body: {
+                dayNumber: selectedDayNumber.value,
+                isComplete: shouldComplete,
+            },
+        });
 
-    await $fetch(`/api/prayer/${prayerId}/progress`, {
-        method: 'post',
-        body: {
-            dayNumber: selectedDayNumber.value,
-            isComplete: shouldComplete,
-        },
-    });
+        if (!shouldComplete) {
+            await Promise.all([refresh(), refreshList()]);
+            return;
+        }
 
-    if (!shouldComplete) {
-        await refresh();
-        return;
+        clearBookmark(prayerId, selectedDayNumber.value);
+        // The reader shares its list across route changes, including previously visited prayers.
+        await refreshList();
+        if (neighbors.value.unprayed) {
+            await move('unprayed');
+            return;
+        }
+
+        await router.push('/');
+    } finally {
+        savingProgress.value = false;
     }
-
-    if (neighbors.value.next) {
-        await move('next');
-        return;
-    }
-
-    await router.push('/');
 }
 
 async function onRestart() {
@@ -596,7 +694,7 @@ async function onRestart() {
         });
     }
 
-    await refresh();
+    await Promise.all([refresh(), refreshList()]);
 }
 
 </script>
@@ -1047,7 +1145,15 @@ async function onRestart() {
 
     .prayer-completion {
         display: flex;
-        justify-content: flex-end;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.8rem;
+
+        small {
+            text-align: right;
+            overflow-wrap: anywhere;
+            font-size: 1.4rem;
+        }
     }
 
     .done-btn,

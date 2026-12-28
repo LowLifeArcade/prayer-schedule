@@ -1,22 +1,45 @@
+import { nextUnprayed, orderedPrayers } from '~~/shared/prayer/navigation';
 import type { PrayerSummary } from '~~/shared/prayer';
 
 export function usePrayerNavigation(prayerId: string) {
     const router = useRouter();
     const { loggedIn } = useUserSession();
-    const { data: prayers } = useFetch<PrayerSummary[]>('/api/prayers', {
+    const { prefetchPrayerDetail } = usePrayerDetailCache();
+    const { data: prayers, pending: loadingList, refresh: refreshList } = useFetch<PrayerSummary[]>('/api/prayers', {
         immediate: loggedIn.value,
     });
+    usePrayerReset(function refreshToday() {
+        if (loggedIn.value) {
+            void refreshList();
+        }
+    });
+
     const neighbors = computed(function getNeighbors() {
-        if (!loggedIn.value) {
+        const items = loggedIn.value ? orderedPrayers(prayers.value ?? []) : [];
+        const index = items.findIndex((item) => item.id === prayerId);
+        if (index < 0) {
             return {};
         }
 
-        const items = prayers.value?.filter(item => !item.isDraft).sort((first, second) => first.pos - second.pos) ?? [];
-        const index = items.findIndex(item => String(item.id) === prayerId);
-        return index < 0 ? {} : { previous: items[index - 1], next: items[index + 1] };
+        return {
+            previous: items[index - 1],
+            next: items[index + 1],
+            unprayed: nextUnprayed(items, prayerId),
+        };
     });
 
-    function move(direction: 'previous' | 'next') {
+    if (import.meta.client) {
+        watchEffect(function preloadNextPrayer() {
+            const target = neighbors.value.unprayed;
+            if (target) {
+                void prefetchPrayerDetail(target.id, target.currentDayNumber).catch(function onPrefetchError(error) {
+                    console.warn('Could not preload next prayer', error);
+                });
+            }
+        });
+    }
+
+    function move(direction: 'previous' | 'next' | 'unprayed') {
         const target = neighbors.value[direction];
         if (!target) {
             return;
@@ -24,8 +47,12 @@ export function usePrayerNavigation(prayerId: string) {
 
         return router.replace({
             name: 'prayer-prayerId',
-            params: { prayerId: target.id },
-            query: { day: target.currentDayNumber || 1 },
+            params: {
+                prayerId: target.id,
+            },
+            query: {
+                day: target.currentDayNumber || 1,
+            },
         });
     }
 
@@ -66,5 +93,13 @@ export function usePrayerNavigation(prayerId: string) {
         }
     }
 
-    return { neighbors, move, onTouchStart, onTouchEnd, cancelSwipe };
+    return {
+        neighbors,
+        loadingList,
+        refreshList,
+        move,
+        onTouchStart,
+        onTouchEnd,
+        cancelSwipe,
+    };
 }

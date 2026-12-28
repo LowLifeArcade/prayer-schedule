@@ -561,6 +561,63 @@
             }
         }
 
+    @media (width < 1400px) {
+        .prayer-list-header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            margin-bottom: 1.1rem;
+
+            .prayer-navigation {
+                position: relative;
+                margin-bottom: 0;
+            }
+        }
+    }
+
+    .prayer-chips {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        padding: 0.5rem 1.6rem;
+        background: color-mix(in srgb, var(--color-bg) 94%, transparent);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--color-border);
+
+        button {
+            display: inline-flex;
+            flex: none;
+            align-items: center;
+            gap: 0.6rem;
+            min-height: 3.6rem;
+            padding-inline: 1.2rem;
+            border: 1px solid var(--color-border-2);
+            border-radius: 999px;
+            background: var(--color-surface);
+            color: var(--color-text);
+            font-size: 1.4rem;
+            font-weight: 700;
+            white-space: nowrap;
+
+            &:hover,
+            &:focus-visible {
+                border-color: currentColor;
+                background: var(--color-surface-2);
+            }
+        }
+
+        @media (width >= 1400px) {
+            padding: 0.3rem;
+            margin: -1rem 0 1.6rem;
+            background: transparent;
+            backdrop-filter: none;
+            border: 0;
+        }
+    }
+
     .prayer-list-tools {
         display: none;
 
@@ -765,7 +822,8 @@
                 font-weight: 700;
             }
 
-            .prayed-badge {
+            .prayed-badge,
+            .bookmark-badge {
                 position: absolute;
                 top: -1.3rem;
                 right: -1.3rem;
@@ -782,6 +840,17 @@
                 font-weight: 900;
                 line-height: 1;
                 box-shadow: 0 0.8rem 1.8rem rgba(0, 0, 0, 0.2);
+            }
+
+            .prayed-badge + .bookmark-badge {
+                right: 2.3rem;
+            }
+
+            .bookmark-badge {
+                background: var(--color-text);
+                color: var(--color-text-alt);
+                padding: 0;
+                cursor: pointer;
             }
 
             .prayer-image {

@@ -8,6 +8,7 @@ interface PrayerListRow {
     has_variants: number;
     isDraft: number;
     prayedDayNumber: number | null;
+    prayedAt: number | null;
     prayerCount: number;
     show_title_in_thumbnail: number;
     preview: string;
@@ -43,6 +44,7 @@ export default defineEventHandler(async (event) => {
     const prayers = await db.sql`
         SELECT
             mark.day_number AS prayedDayNumber,
+            mark.prayed_at AS prayedAt,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
             p.id, p.has_variants, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
         FROM prayers p

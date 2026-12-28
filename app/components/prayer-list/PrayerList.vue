@@ -43,6 +43,18 @@
                 >
                     ✓
                 </span>
+                <button
+                    v-if="!item.isDraft && bookmark && item.id === bookmark.id"
+                    type="button"
+                    class="bookmark-badge"
+                    :aria-label="`Continue praying: ${item.title}`"
+                    title="Open bookmark"
+                    @click="onPrayerClick(item.id, bookmark.day)"
+                >
+                    <svg width="16" height="20" viewBox="0 0 16 20" fill="currentColor" aria-hidden="true">
+                        <path d="M2 1h12v18l-6-4-6 4z" />
+                    </svg>
+                </button>
                 <img
                     v-if="item.currentDayImageUrl"
                     class="prayer-image"
@@ -88,6 +100,16 @@
                                     @keydown.enter.prevent.stop="onPrayerClick(item.id, item.currentDayNumber)"
                                 >
                                     {{ item.isDraft ? 'Resume draft' : 'Open' }}
+                                </li>
+                                <li
+                                    v-if="!item.isDraft"
+                                    role="menuitem"
+                                    tabindex="0"
+                                    @click.stop="emit('toggleBookmark', item)"
+                                    @keydown.enter.prevent.stop="emit('toggleBookmark', item)"
+                                    @keydown.space.prevent.stop="emit('toggleBookmark', item)"
+                                >
+                                    {{ bookmark?.id === item.id ? 'Remove bookmark' : 'Bookmark prayer' }}
                                 </li>
                                 <li
                                     v-if="!item.isDraft && !item.hasVariants && item.totalDays > 1"
@@ -192,12 +214,13 @@ interface PrayerListActions {
     selectDay: (id: string, dayNumber: number) => void;
 }
 
-const { activePrayerTransitionId, actions, searchQuery } = defineProps<{
+const { activePrayerTransitionId, actions, bookmark, searchQuery } = defineProps<{
     activePrayerTransitionId?: string | null;
     actions: PrayerListActions;
+    bookmark?: { id: string; day: number } | null;
     searchQuery: string;
 }>();
-const emit = defineEmits<{ add: [] }>();
+const emit = defineEmits<{ add: []; toggleBookmark: [item: PrayerSummary] }>();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });
 const {
