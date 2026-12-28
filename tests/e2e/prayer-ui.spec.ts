@@ -45,6 +45,16 @@ test.describe('authenticated prayer UI', () => {
         await expect(heading).toHaveText(second.title);
         await page.keyboard.press('ArrowLeft');
         await expect(heading).toHaveText(first.title);
+
+        const markPrayed = page.getByRole('button', {
+            name: 'Mark prayed',
+            exact: true,
+        });
+        await markPrayed.click();
+        await expect(heading).toHaveText(second.title);
+        await markPrayed.click();
+        await expect(page).toHaveURL('/');
+        await expect(page.locator('.prayer .prayed-badge')).toHaveCount(2);
     });
 
     test('creates a single-day prayer with a display image and OCR-imported text', async ({ page }) => {

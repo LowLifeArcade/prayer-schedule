@@ -485,12 +485,17 @@ async function onDone() {
         },
     });
 
-    if (shouldComplete) {
-        await router.push('/');
+    if (!shouldComplete) {
+        await refresh();
         return;
     }
 
-    await refresh();
+    if (neighbors.value.next) {
+        await move('next');
+        return;
+    }
+
+    await router.push('/');
 }
 
 async function onRestart() {
