@@ -4,7 +4,7 @@
             v-if="totalDays > 1"
             class="preview-day-picker"
             role="group"
-            aria-label="Prayer day"
+            :aria-label="hasVariants ? 'Prayer variant' : 'Prayer day'"
         >
             <button
                 v-for="dayNumber in dayNumbers"
@@ -16,7 +16,7 @@
                 :disabled="loading"
                 @click="emit('dayChange', dayNumber)"
             >
-                Day {{ dayNumber }}
+                {{ hasVariants ? variantLabel(dayNumber, detail?.days[dayNumber - 1]?.variantName) : `Day ${dayNumber}` }}
             </button>
         </div>
 
@@ -85,10 +85,11 @@
 </template>
 
 <script setup lang="ts">
-import type { PrayerPreviewDetail } from '~~/shared/prayer';
+import { variantLabel, type PrayerPreviewDetail } from '~~/shared/prayer';
 
 const props = defineProps<{
     title: string;
+    hasVariants?: boolean;
     totalDays: number;
     detail: PrayerPreviewDetail | null;
     loading: boolean;

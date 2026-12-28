@@ -1,13 +1,14 @@
 <template>
     <PrayerEditorToggle v-model="prayer.isPublic" label="Public prayer" />
     <PrayerEditorToggle v-model="prayer.showTitleInThumbnail" label="Show title in thumbnail" />
-    <PrayerEditorToggle v-model="prayer.isMultiDay" label="Multi day prayer" @change="onMultiDayToggle" />
-    <div v-if="prayer.isMultiDay" class="day-count">
-        <label for="day-count">Days</label>
+    <PrayerEditorToggle v-model="prayer.isMultiDay" label="Multi day prayer" @change="selectMode(false)" />
+    <PrayerEditorToggle v-model="prayer.hasVariants" label="Prayer variants" @change="selectMode(true)" />
+    <div v-if="prayer.isMultiDay || prayer.hasVariants" class="day-count">
+        <label for="day-count">{{ prayer.hasVariants ? 'Variants' : 'Days' }}</label>
         <div class="day-stepper">
             <button
                 type="button"
-                aria-label="Remove a day"
+                :aria-label="prayer.hasVariants ? 'Remove a variant' : 'Remove a day'"
                 :disabled="prayer.dayCount <= 2"
                 @click="changeDayCount(-1)"
             >
@@ -24,7 +25,7 @@
             />
             <button
                 type="button"
-                aria-label="Add a day"
+                :aria-label="prayer.hasVariants ? 'Add a variant' : 'Add a day'"
                 @click="changeDayCount(1)"
             >
                 +
@@ -36,6 +37,16 @@
 <script setup lang="ts">
 const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor> }>();
 const { prayer, onMultiDayToggle, syncDays, changeDayCount } = editor;
+
+function selectMode(variants: boolean) {
+    if (variants) {
+        prayer.isMultiDay = false;
+    } else {
+        prayer.hasVariants = false;
+    }
+
+    onMultiDayToggle();
+}
 </script>
 
 <style scoped>

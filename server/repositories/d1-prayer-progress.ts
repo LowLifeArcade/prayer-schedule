@@ -32,7 +32,8 @@ export async function recordProgress(
     } else if (complete) {
         await db.batch([
             db.prepare(`INSERT OR IGNORE INTO prayer_progress (prayer_id, user_id, day_number, completed_at)
-                VALUES (?, ?, ?, ?)`).bind(prayerId, userId, dayNumber, Math.floor(now.getTime() / 1000)),
+                SELECT id, ?, ?, ? FROM prayers WHERE id = ? AND has_variants = 0`)
+                .bind(userId, dayNumber, Math.floor(now.getTime() / 1000), prayerId),
             db.prepare(`INSERT INTO prayer_daily_marks (prayer_id, user_id, prayer_date, day_number)
                 VALUES (?, ?, ?, ?) ON CONFLICT(prayer_id, user_id, prayer_date)
                 DO UPDATE SET day_number = excluded.day_number`).bind(prayerId, userId, date, dayNumber),

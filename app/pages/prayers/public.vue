@@ -112,6 +112,7 @@
                     <p v-if="selectedPrayer.description" class="intro">{{ selectedPrayer.description }}</p>
                     <PublicPrayerContent
                         :title="selectedPrayer.title"
+                        :has-variants="selectedPrayer.hasVariants"
                         :total-days="selectedPrayer.totalDays"
                         :detail="selectedPrayerDetail"
                         :loading="previewPending"
@@ -165,14 +166,14 @@ const category = ref('All');
 const categories = computed(() => {
     const items = publicPrayers.value;
     const names = new Set(items.map((item) => item.category));
-    return ['All', ...(items.some((item) => item.totalDays > 1) ? ['Multi-day'] : []),
+    return ['All', ...(items.some((item) => !item.hasVariants && item.totalDays > 1) ? ['Multi-day'] : []),
         ...prayerCategories.filter((name) => names.has(name))];
 });
 const filteredPublicPrayers = computed(() => {
     const query = searchQuery.value.trim().toLocaleLowerCase();
     return publicPrayers.value.filter((prayer) => {
         const matches = category.value === 'All' || (category.value === 'Multi-day'
-            ? prayer.totalDays > 1 : prayer.category === category.value);
+            ? !prayer.hasVariants && prayer.totalDays > 1 : prayer.category === category.value);
         return matches && (!query || [prayer.title, prayer.description, prayer.creatorName, prayer.category]
             .some((text) => text?.toLocaleLowerCase().includes(query)));
     });
@@ -219,8 +220,11 @@ watch(selectedPrayerId, () => {
 
 watch(
     [selectedPrayerId, selectedPreviewDay],
-    async ([prayerId, dayNumber], _, onCleanup) => {
-        selectedPrayerDetail.value = null;
+    async ([prayerId, dayNumber], [previousId], onCleanup) => {
+        if (prayerId !== previousId) {
+            selectedPrayerDetail.value = null;
+        }
+
         previewFailed.value = false;
 
         if (!prayerId) {

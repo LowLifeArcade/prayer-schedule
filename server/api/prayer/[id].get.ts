@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const days = await db.sql`
-        SELECT day_number, title, body, image_url, thumbnail_image_url, content_mode
+        SELECT day_number, variant_name, title, body, image_url, thumbnail_image_url, content_mode
         FROM prayer_days
         WHERE prayer_id = ${id}
         ORDER BY day_number
@@ -66,13 +66,15 @@ export default defineEventHandler(async (event) => {
     const progressRows = progress.rows || [];
     const dayNumbers = new Set(dayRows.length ? dayRows.map((item) => Number(item.day_number)) : [1]);
     const completedDays = new Set(progressRows.map((item) => Number(item.day_number)).filter((dayNumber) => dayNumbers.has(dayNumber)));
-    if (dayRows.length <= 1 && !prayerRow.prayedDayNumber) {
+    const hasVariants = Boolean(prayerRow.has_variants);
+    if (hasVariants || (dayRows.length <= 1 && !prayerRow.prayedDayNumber)) {
         completedDays.clear();
     }
 
     const requestedDay = Number(day);
     const selectedDay =
         dayRows.find((item) => item.day_number === requestedDay) ||
+        dayRows.find((entry) => hasVariants && entry.day_number === prayerRow.prayedDayNumber) ||
         dayRows.find((item) => !completedDays.has(Number(item.day_number))) ||
         dayRows.at(-1);
 
@@ -102,6 +104,7 @@ export default defineEventHandler(async (event) => {
         editBody: composedBlocks.length ? '' : prayerRow.body,
         contentBlocks: composedBlocks,
         selectedDayNumber: selectedDay?.day_number || 1,
+        selectedVariantName: selectedDay?.variant_name || null,
         selectedDayTitle: selectedDay?.title || null,
         selectedDayBody: dynamicDayBody,
         selectedBlocks,
@@ -109,11 +112,13 @@ export default defineEventHandler(async (event) => {
         selectedDayContentMode,
         isOwner: Boolean(user && prayerRow.user_id === user.uid),
         isAdded: Boolean(prayerRow.added_user_id),
+        hasVariants,
         totalDays: dayRows.length || 1,
         completedDays: [...completedDays],
         isPrayed: Boolean(prayerRow.prayedDayNumber),
         days: dayRows.map((item) => ({
             dayNumber: item.day_number,
+            variantName: item.variant_name,
             title: item.title,
             body: item.body,
             imageUrl: item.image_url,

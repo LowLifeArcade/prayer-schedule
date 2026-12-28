@@ -30,6 +30,7 @@ export function createPrayerEditorState(): PrayerEditorState {
         category: '',
         showPreview: false,
         showTitleInThumbnail: true,
+        hasVariants: false,
         isMultiDay: false,
         dayCount: 2,
         contentBlocks: [createEditorContentBlock()],
@@ -63,7 +64,7 @@ export function syncPrayerEditorDays(prayer: PrayerEditorState) {
 
 export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
     return prayer.contentBlocks
-        .filter((block) => prayer.isMultiDay || block.type !== 'dynamic')
+        .filter((block) => prayer.isMultiDay || prayer.hasVariants || block.type !== 'dynamic')
         .map((block) => {
             if (block.type === 'dynamic') {
                 return { id: block.id, type: block.type, name: block.name, showSectionName: block.showSectionName, days: block.days };
@@ -78,7 +79,7 @@ export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
 }
 
 export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
-    if (prayer.isMultiDay) {
+    if (prayer.isMultiDay || prayer.hasVariants) {
         syncPrayerEditorDays(prayer);
     }
 
@@ -91,14 +92,16 @@ export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
         showTitleInThumbnail: prayer.showTitleInThumbnail,
         contentBlocks: serializeEditorContentBlocks(prayer),
     };
-    if (!prayer.isMultiDay) {
+    if (!prayer.isMultiDay && !prayer.hasVariants) {
         return { ...base, body: '' };
     }
 
     return {
         ...base,
+        hasVariants: prayer.hasVariants,
         days: prayer.days.map((day) => ({
             dayNumber: day.dayNumber,
+            variantName: prayer.hasVariants ? day.variantName : undefined,
             title: day.title,
             body: prayer.contentBlocks
                 .filter((block) => block.type === 'dynamic')
@@ -133,12 +136,14 @@ export function usePrayerEditor() {
         prayer.showPreview = Boolean(value.showPreview);
         prayer.isPublic = value.visibility === 'public';
         prayer.showTitleInThumbnail = value.showTitleInThumbnail !== false;
-        prayer.isMultiDay = Boolean(value.days?.length);
+        prayer.hasVariants = Boolean(value.hasVariants);
+        prayer.isMultiDay = !prayer.hasVariants && Boolean(value.days?.length);
         prayer.body = '';
         prayer.dayCount = dayCount;
         prayer.days = value.days?.length
             ? value.days.map((day) => ({
                   dayNumber: day.dayNumber,
+                  variantName: day.variantName || '',
                   title: day.title || '',
                   imageUrl: day.imageUrl || '',
                   thumbnailImageUrl: day.thumbnailImageUrl || '',
@@ -149,7 +154,7 @@ export function usePrayerEditor() {
 
         if (value.contentBlocks?.length) {
             prayer.contentBlocks = value.contentBlocks.map((block) => {
-                const type = !prayer.isMultiDay && block.type === 'dynamic' ? 'static' : block.type;
+                const type = !prayer.isMultiDay && !prayer.hasVariants && block.type === 'dynamic' ? 'static' : block.type;
                 const editorBlock = createEditorContentBlock(type, dayCount);
                 editorBlock.id = block.id;
                 if (block.type === 'dynamic') {
@@ -206,13 +211,19 @@ export function usePrayerEditor() {
         }
 
         prayer.days.splice(index, 1);
+        for (const block of prayer.contentBlocks) {
+            if (block.type === 'dynamic') {
+                block.days.splice(index, 1);
+            }
+        }
+
         prayer.dayCount = prayer.days.length;
         syncDays();
     }
 
     function addContentBlock(type: ContentBlockType) {
         syncDays();
-        const blockType = !prayer.isMultiDay && type === 'dynamic' ? 'static' : type;
+        const blockType = !prayer.isMultiDay && !prayer.hasVariants && type === 'dynamic' ? 'static' : type;
         prayer.contentBlocks.push(createEditorContentBlock(blockType, prayer.dayCount));
     }
 
@@ -221,7 +232,7 @@ export function usePrayerEditor() {
     }
 
     function syncBlockType(block: PrayerEditorContentBlock) {
-        if (!prayer.isMultiDay && block.type === 'dynamic') {
+        if (!prayer.isMultiDay && !prayer.hasVariants && block.type === 'dynamic') {
             block.type = 'static';
         }
 
@@ -363,9 +374,9 @@ export function usePrayerEditor() {
     }
 
     function onMultiDayToggle() {
-        if (prayer.isMultiDay && !prayer.contentBlocks.some((block) => block.type === 'dynamic')) {
+        if ((prayer.isMultiDay || prayer.hasVariants) && !prayer.contentBlocks.some((block) => block.type === 'dynamic')) {
             prayer.contentBlocks.push(createEditorContentBlock('dynamic', prayer.dayCount));
-        } else if (!prayer.isMultiDay) {
+        } else if (!prayer.isMultiDay && !prayer.hasVariants) {
             prayer.contentBlocks = prayer.contentBlocks.map((block) => {
                 if (block.type !== 'dynamic') {
                     return block;

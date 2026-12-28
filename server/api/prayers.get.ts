@@ -5,6 +5,7 @@ interface PrayerListRow {
     title: string;
     user_id: string;
     visibility: string;
+    has_variants: number;
     isDraft: number;
     prayedDayNumber: number | null;
     prayerCount: number;
@@ -17,6 +18,7 @@ interface PrayerListRow {
 interface PrayerDayRow {
     prayer_id: string;
     day_number: number;
+    variant_name: string | null;
     body: string;
     image_url: string | null;
     thumbnail_image_url: string | null;
@@ -42,7 +44,7 @@ export default defineEventHandler(async (event) => {
         SELECT
             mark.day_number AS prayedDayNumber,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
-            p.id, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
+            p.id, p.has_variants, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
         FROM prayers p
         JOIN prayer_bodies pb
             ON pb.prayer_id = p.id
@@ -68,7 +70,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const days = await db.sql`
-        SELECT pd.prayer_id, pd.day_number, pd.body, pd.image_url, pd.thumbnail_image_url, pd.content_mode
+        SELECT pd.prayer_id, pd.day_number, pd.variant_name, pd.body, pd.image_url, pd.thumbnail_image_url, pd.content_mode
         FROM prayer_days pd
         JOIN prayers p
             ON p.id = pd.prayer_id
@@ -108,11 +110,13 @@ export default defineEventHandler(async (event) => {
         const completedDays = new Set(
             (completedByPrayer.get(prayer.id) || []).map((item) => item.day_number).filter((dayNumber) => availableDayNumbers.has(dayNumber)),
         );
-        if (prayerDays.length <= 1 && !prayer.prayedDayNumber) {
+        const hasVariants = Boolean(prayer.has_variants);
+        if (hasVariants || (prayerDays.length <= 1 && !prayer.prayedDayNumber)) {
             completedDays.clear();
         }
 
-        const currentDay = prayerDays.find((day) => !completedDays.has(day.day_number)) || prayerDays.at(-1);
+        const currentDay = prayerDays.find((entry) => hasVariants && entry.day_number === prayer.prayedDayNumber) ||
+            prayerDays.find((day) => !completedDays.has(day.day_number)) || prayerDays.at(-1);
         const composedBlocks = parseContentBlocks(prayer.body);
         const contentImageUrl = getFirstContentImageUrl(composedBlocks, currentDay?.body || prayer.body);
         const composedPreview = composedBlocks.length
@@ -128,8 +132,10 @@ export default defineEventHandler(async (event) => {
             showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,
             days: prayerDays.map((day) => ({
                 dayNumber: day.day_number,
+                variantName: day.variant_name,
                 isComplete: completedDays.has(day.day_number),
             })),
+            hasVariants,
             totalDays: prayerDays.length || 1,
             completedDays: completedDays.size,
             isPrayed: Boolean(prayer.prayedDayNumber),

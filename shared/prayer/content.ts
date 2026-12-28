@@ -86,6 +86,10 @@ export function serializeContentBlocks(blocks: PrayerContentBlock[]): string {
     return JSON.stringify(envelope);
 }
 
+export function variantLabel(number: number, name?: string | null): string {
+    return name?.trim() || `Variant ${number}`;
+}
+
 export function formatPrayerTitle(title: string, dayTitle?: string | null): string {
     return dayTitle?.trim() ? `${title} — ${dayTitle.trim()}` : title;
 }

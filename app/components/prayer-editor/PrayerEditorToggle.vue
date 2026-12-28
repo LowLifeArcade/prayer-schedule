@@ -20,16 +20,13 @@ const emit = defineEmits<{ change: [] }>();
     justify-content: space-between;
     gap: 1.5rem;
     width: 100%;
-    padding: 1.4rem 1.6rem;
-    border: 1px solid var(--color-border-2);
-    border-radius: 0.8rem;
-    corner-shape: var(--surface-corner);
-    background: var(--color-surface);
+    min-height: 4.4rem;
+    background: transparent;
     cursor: pointer;
 
     input {
         position: absolute;
-        right: 1.6rem;
+        right: 0;
         width: 5rem;
         height: 3rem;
         opacity: 0;

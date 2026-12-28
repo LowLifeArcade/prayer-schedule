@@ -14,7 +14,7 @@
         </label>
         <PrayerEditorListing v-if="prayer.isPublic" :prayer="prayer" />
         <div
-            v-if="!prayer.isMultiDay"
+            v-if="!prayer.isMultiDay && !prayer.hasVariants"
             class="content-builder"
         >
             <div class="content-builder-header">
@@ -142,7 +142,7 @@
                 {{ ocrStatus }}
             </p>
         </div>
-        <template v-if="prayer.isMultiDay">
+        <template v-if="prayer.isMultiDay || prayer.hasVariants">
             <div class="content-builder">
                 <div class="content-builder-header">
                     <h4>Prayer Content</h4>
@@ -218,7 +218,7 @@
                     <textarea
                         v-if="block.type === 'static'"
                         v-model="block.body"
-                        placeholder="This content appears every day"
+                        :placeholder="`This content appears every ${unit}`"
                     />
                     <div
                         v-else-if="block.type === 'image'"
@@ -296,11 +296,11 @@
                     class="day-detail"
                 >
                     <div class="day-detail-header">
-                        <h4>Day {{ day.dayNumber }}</h4>
+                        <h4>{{ prayer.hasVariants ? variantLabel(day.dayNumber, day.variantName) : `Day ${day.dayNumber}` }}</h4>
                         <button
                             type="button"
                             class="remove-day-btn"
-                            aria-label="Remove day"
+                            :aria-label="`Remove ${unit}`"
                             :disabled="prayer.days.length <= 2"
                             @click="removeDay(day.dayNumber)"
                         >
@@ -308,9 +308,16 @@
                         </button>
                     </div>
                     <input
+                        v-if="prayer.hasVariants"
+                        v-model="day.variantName"
+                        type="text"
+                        placeholder="Variant name"
+                        :aria-label="`Variant name ${day.dayNumber}`"
+                    />
+                    <input
                         v-model="day.title"
                         type="text"
-                        placeholder="Optional day title"
+                        :placeholder="`Optional ${unit} title`"
                     />
                     <section
                         v-for="block in dynamicContentBlocks"
@@ -325,14 +332,14 @@
                         />
                         <textarea
                             v-model="getDynamicDay(block, day.dayNumber).body"
-                            placeholder="Content for this day"
+                            :placeholder="`Content for this ${unit}`"
                         />
                         <label
                             class="image-drop compact"
                             @dragover.prevent
                             @drop.prevent="onImageDrop($event, (file) => addTextFromImage(file, day, block))"
                         >
-                            <span>Read image as this day's text</span>
+                            <span>Read image as this {{ unit }}'s text</span>
                             <input
                                 type="file"
                                 accept="image/*"
@@ -340,7 +347,7 @@
                             />
                         </label>
                     </section>
-                    <PrayerEditorToggle v-model="day.useThumbnail" label="Use day thumbnail" />
+                    <PrayerEditorToggle v-model="day.useThumbnail" :label="`Use ${unit} thumbnail`" />
                     <template v-if="day.useThumbnail">
                         <input
                             v-model="day.thumbnailImageUrl"
@@ -380,7 +387,10 @@
 </template>
 
 <script setup lang="ts">
+import { variantLabel } from '~~/shared/prayer';
+
 const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor> }>();
+const unit = computed(() => editor.prayer.hasVariants ? 'variant' : 'day');
 const { ocrStatus } = usePrayerImageTools();
 const {
     prayer,

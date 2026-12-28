@@ -35,6 +35,7 @@ export interface PrayerImageContentBlock {
 export type PrayerContentBlock = PrayerStaticContentBlock | PrayerDynamicContentBlock | PrayerImageContentBlock;
 
 export interface PrayerDayInput {
+    variantName: string | null;
     dayNumber: number;
     title: string | null;
     body: string;
@@ -47,6 +48,7 @@ export interface PrayerWritePayload extends Partial<PrayerMetadata> {
     isDraft?: boolean;
     title: string;
     body?: string;
+    hasVariants?: boolean;
     days?: unknown;
     contentBlocks?: unknown;
     listName?: string;
@@ -58,6 +60,7 @@ export interface NormalizedPrayerWritePayload extends PrayerMetadata {
     draftVisibility: PrayerVisibility | null;
     title: string;
     body: string;
+    hasVariants: boolean;
     serializedBody: string;
     preview: string;
     days: PrayerDayInput[];
@@ -68,6 +71,7 @@ export interface NormalizedPrayerWritePayload extends PrayerMetadata {
 }
 
 export interface PrayerEditorDay {
+    variantName?: string;
     dayNumber: number;
     title: string;
     body?: string;
@@ -93,6 +97,7 @@ export interface PrayerEditorState extends PrayerMetadata {
     body: string;
     isPublic: boolean;
     showTitleInThumbnail: boolean;
+    hasVariants: boolean;
     isMultiDay: boolean;
     dayCount: number;
     contentBlocks: PrayerEditorContentBlock[];
@@ -106,6 +111,7 @@ export interface PrayerEditorLoadInput extends Partial<PrayerMetadata> {
     showTitleInThumbnail?: boolean;
     body?: string;
     editBody?: string;
+    hasVariants?: boolean;
     days?: Omit<PrayerEditorDay, 'useThumbnail'>[];
     contentBlocks?: PrayerContentBlock[];
 }
@@ -121,6 +127,8 @@ export interface SelectedPrayerContentBlock {
 }
 
 export interface PrayerPreviewDetail {
+    days: PrayerListDay[];
+    hasVariants?: boolean;
     body: string;
     selectedDayTitle: string | null;
     selectedDayBody: string | null;
@@ -130,6 +138,7 @@ export interface PrayerPreviewDetail {
 }
 
 export interface PrayerListDay {
+    variantName?: string | null;
     dayNumber: number;
     isComplete: boolean;
 }
@@ -147,6 +156,7 @@ export interface PrayerSummary {
     pos: number;
     isOwner: boolean;
     days: PrayerListDay[];
+    hasVariants?: boolean;
     totalDays: number;
     completedDays: number;
     isPrayed: boolean;
@@ -163,6 +173,7 @@ export interface PublicPrayerSummary extends PrayerMetadata {
     preview: string;
     creatorId: string;
     creatorName: string | null;
+    hasVariants?: boolean;
     totalDays: number;
     isAdded: boolean;
     isOwner: boolean;

@@ -15,6 +15,7 @@ export function normalizePrayerDays(value: unknown): PrayerDayInput[] {
         .filter(isRecord)
         .map((day, index) => ({
             dayNumber: Number(day.dayNumber || index + 1),
+            variantName: optionalText(day.variantName),
             title: optionalText(day.title),
             body: optionalText(day.body) || '',
             imageUrl: optionalText(day.imageUrl),
@@ -40,6 +41,7 @@ export function normalizePrayerWritePayload(input: PrayerWritePayload): Normaliz
         description: optionalText(input.description) || '',
         category: optionalText(input.category) || '',
         showPreview: input.showPreview === true,
+        hasVariants: input.hasVariants === true && days.length > 1,
         serializedBody,
         preview: previewSource.substring(0, 200),
         days,

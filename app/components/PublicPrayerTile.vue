@@ -13,8 +13,8 @@
             </span>
             <span class="copy">
                 <span class="meta">
-                    {{ prayer.category || (prayer.totalDays > 1 ? 'Multi-day prayer' : 'Prayer') }}
-                    <span v-if="prayer.totalDays > 1"> · {{ prayer.totalDays }} days</span>
+                    {{ prayer.category || (!prayer.hasVariants && prayer.totalDays > 1 ? 'Multi-day prayer' : 'Prayer') }}
+                    <span v-if="prayer.totalDays > 1"> · {{ prayer.totalDays }} {{ prayer.hasVariants ? 'variants' : 'days' }}</span>
                 </span>
                 <strong>{{ prayer.title }}</strong>
                 <span v-if="prayer.description" class="summary">{{ prayer.description }}</span>

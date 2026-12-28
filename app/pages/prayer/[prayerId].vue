@@ -22,16 +22,7 @@
             @next-search-match="movePrayerSearchMatch(1)"
         >
             <template #reader-actions>
-                <button
-                    class="prayer-details-trigger"
-                    type="button"
-                    aria-label="Open prayer actions"
-                    aria-haspopup="dialog"
-                    title="Prayer details and actions"
-                    @click="detailsDialog.showModal()"
-                >
-                    <SvgDots alt="" height="22" width="22" />
-                </button>
+                <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
             </template>
         </PrayerTopBar>
 
@@ -58,18 +49,11 @@
             @touchcancel="cancelSwipe"
         >
             <section class="prayer-hero">
-                <span
-                    v-if="isSelectedDayComplete"
-                    class="prayed-check"
-                    role="img"
-                    aria-label="Prayed today"
-                    title="Prayed today"
-                >✓</span>
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
                     <h1>{{ readerTitle }}</h1>
                     <p
-                        v-if="data?.totalDays > 1"
+                        v-if="data?.totalDays > 1 && !data.hasVariants"
                         class="progress-note"
                     >
                         {{ progressLabel }}
@@ -80,7 +64,7 @@
                     class="day-controls"
                 >
                     <div class="day-picker">
-                        <span>Day</span>
+                        <span>{{ unit }}</span>
                         <div class="day-options">
                             <button
                                 v-for="day in data.days"
@@ -88,16 +72,28 @@
                                 type="button"
                                 class="day-option"
                                 :class="{
+                                    variant: data.hasVariants,
                                     current: day.dayNumber === selectedDayNumber,
                                     complete: day.isComplete,
                                 }"
-                                :aria-label="`Open day ${day.dayNumber}`"
+                                :aria-pressed="day.dayNumber === selectedDayNumber"
+                                :aria-label="data.hasVariants ? undefined : `Open day ${day.dayNumber}`"
                                 @click="onDayChange(day.dayNumber)"
                             >
-                                {{ day.dayNumber }}
+                                {{ data.hasVariants ? variantLabel(day.dayNumber, day.variantName) : day.dayNumber }}
                             </button>
                         </div>
                     </div>
+                </div>
+                <div class="hero-tools">
+                    <span
+                        v-if="isSelectedDayComplete"
+                        class="prayed-check"
+                        role="img"
+                        aria-label="Prayed today"
+                        title="Prayed today"
+                    >✓</span>
+                    <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
                 </div>
             </section>
 
@@ -245,7 +241,7 @@
 </template>
 
 <script setup>
-import { formatPrayerTitle } from '~~/shared/prayer';
+import { formatPrayerTitle, variantLabel } from '~~/shared/prayer';
 
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext
@@ -319,7 +315,13 @@ usePrayerReset(function refreshAfterReset() {
     }
 });
 
-const isSelectedDayComplete = computed(() => data.value?.prayedDayNumber === selectedDayNumber.value);
+const isSelectedDayComplete = computed(() => {
+    if (data.value?.hasVariants) {
+        return data.value.isPrayed;
+    }
+
+    return data.value?.prayedDayNumber === selectedDayNumber.value;
+});
 const contextActions = computed(() => {
     const actions = [];
 
@@ -327,15 +329,20 @@ const contextActions = computed(() => {
         actions.push({ id: 'edit', label: 'Edit' });
     }
 
-    if (data.value?.isAdded && data.value?.totalDays > 1) {
+    if (data.value?.isAdded && !data.value.hasVariants && data.value?.totalDays > 1) {
         actions.push({ id: 'restart', label: 'Restart days' });
     }
 
     return actions;
 });
+const unit = computed(() => data.value?.hasVariants ? 'Variant' : 'Day');
 const dayLabel = computed(() => {
     if (!data.value?.totalDays || data.value.totalDays <= 1) {
         return 'Prayer';
+    }
+
+    if (data.value.hasVariants) {
+        return variantLabel(selectedDayNumber.value, data.value.selectedVariantName);
     }
 
     return `Day ${selectedDayNumber.value} of ${data.value.totalDays}`;
@@ -649,8 +656,10 @@ async function onRestart() {
     .prayer-hero {
         position: relative;
 
-        &:has(.prayed-check) {
-            padding-right: 4.4rem;
+        @media (720px <= width < 1400px) {
+            &:has(.prayed-check) {
+                padding-right: 4.4rem;
+            }
         }
 
         display: flex;
@@ -663,13 +672,31 @@ async function onRestart() {
             align-items: stretch;
             flex-direction: column;
             gap: 1.8rem;
+
+            &:has(.prayed-check) .hero-copy {
+                padding-right: 4.4rem;
+            }
+        }
+    }
+
+    .hero-tools {
+        display: flex;
+        align-self: flex-start;
+        align-items: center;
+        gap: 0.8rem;
+
+        @media (width < 1400px) {
+            position: absolute;
+            top: 1.2rem;
+            right: 0;
+
+            .prayer-details-trigger {
+                display: none;
+            }
         }
     }
 
     .prayed-check {
-        position: absolute;
-        top: 1.2rem;
-        right: 0;
         display: grid;
         place-items: center;
         width: 3.2rem;
@@ -822,6 +849,26 @@ async function onRestart() {
         gap: 1.2rem;
         min-width: 0;
 
+        @media (width < 720px) {
+            width: 100%;
+
+            .day-picker {
+                min-width: 0;
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .day-picker .day-options {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                overscroll-behavior-x: contain;
+                padding: 0.3rem;
+            }
+
+            .day-option {
+                flex: none;
+            }
+        }
+
         .day-picker {
             display: grid;
             gap: 0.8rem;
@@ -839,6 +886,15 @@ async function onRestart() {
             display: flex;
             flex-wrap: wrap;
             gap: 0.7rem;
+        }
+
+        .day-option.variant {
+            width: auto;
+            max-width: 100%;
+            height: auto;
+            min-height: 4rem;
+            padding: 0.7rem 1.2rem;
+            overflow-wrap: anywhere;
         }
 
         .day-option {

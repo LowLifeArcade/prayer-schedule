@@ -41,7 +41,6 @@
                 <NuxtLink to="/about">About</NuxtLink>
             </nav>
 
-            <slot name="reader-actions" />
             <button
                 class="icon-button desktop-account-trigger"
                 type="button"

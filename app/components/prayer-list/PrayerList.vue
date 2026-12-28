@@ -90,7 +90,7 @@
                                     {{ item.isDraft ? 'Resume draft' : 'Open' }}
                                 </li>
                                 <li
-                                    v-if="!item.isDraft && item.totalDays > 1"
+                                    v-if="!item.isDraft && !item.hasVariants && item.totalDays > 1"
                                     role="menuitem"
                                     tabindex="0"
                                     @click.stop="openRestartPrayerConfirm(item)"
@@ -137,7 +137,7 @@
                     class="day-picker"
                     @click.stop
                 >
-                    <span>Day</span>
+                    <span>{{ item.hasVariants ? 'Variant' : 'Day' }}</span>
                     <div class="day-options">
                         <button
                             v-for="day in item.days"
@@ -145,12 +145,14 @@
                             type="button"
                             class="day-option"
                             :class="{
+                                variant: item.hasVariants,
                                 current: day.dayNumber === item.currentDayNumber,
                                 complete: day.isComplete,
                             }"
+                            :aria-pressed="day.dayNumber === item.currentDayNumber"
                             @click="onDaySelect(item.id, day.dayNumber)"
                         >
-                            <span>{{ day.dayNumber }}</span>
+                            <span>{{ item.hasVariants ? variantLabel(day.dayNumber, day.variantName) : day.dayNumber }}</span>
                         </button>
                     </div>
                 </div>
@@ -175,7 +177,7 @@
 
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
-import type { PrayerSummary } from '~~/shared/prayer';
+import { variantLabel, type PrayerSummary } from '~~/shared/prayer';
 
 interface PrayerListActions {
     onMoved: (event: { data?: { id?: string }; newIndex?: number }) => void | Promise<void>;

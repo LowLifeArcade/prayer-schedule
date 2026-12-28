@@ -1,7 +1,8 @@
 import type { PublicPrayerSummary } from '../../shared/prayer';
 import { getFirstContentImageUrl, getReadablePreview } from '../../shared/prayer';
 
-type PublicRow = Omit<PublicPrayerSummary, 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'showTitleInThumbnail'> & {
+type PublicRow = Omit<PublicPrayerSummary, 'hasVariants' | 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'showTitleInThumbnail'> & {
+    hasVariants: number;
     body: string | null;
     cover: string | null;
     firstDayText: string | null;
@@ -28,7 +29,7 @@ const coverSource = `coalesce(
 // Never send embedded uploads or entire prayer bodies in the discovery response.
 export async function listPublicPrayers(db: D1Database, userId: string | null): Promise<PublicPrayerSummary[]> {
     const { results } = await db.prepare(`
-        SELECT p.id, p.title, p.description, p.category, p.show_preview AS showPreview,
+        SELECT p.id, p.has_variants AS hasVariants, p.title, p.description, p.category, p.show_preview AS showPreview,
             p.show_title_in_thumbnail AS showTitleInThumbnail, p.preview,
             p.user_id AS creatorId,
             CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName,
@@ -56,6 +57,7 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
         const imageUrl = source?.startsWith('data:image/') ? `/api/prayer/${row.id}/cover` : remoteImage;
         return {
             ...row,
+            hasVariants: Boolean(row.hasVariants),
             imageUrl,
             readPreview: getReadablePreview(body, row.preview || firstDayText || '', 320),
             isOwner: Boolean(row.isOwner),

@@ -95,7 +95,7 @@ test.describe('authenticated prayer UI', () => {
         await title.fill('Prayer for unity');
         await expect(panel.getByRole('heading')).toHaveText('Prayer for unity');
         await expect(panel.locator('time')).toHaveCount(0);
-        await expect(panel.getByRole('switch')).toHaveCount(3);
+        await expect(panel.getByRole('switch')).toHaveCount(4);
         await panel.getByText('Multi day prayer').click();
         await panel.getByRole('spinbutton', { name: 'Days' }).fill('4');
         await page.locator('.dynamic-day textarea').first().fill('Lord, hear our prayer.');
@@ -143,6 +143,72 @@ test.describe('authenticated prayer UI', () => {
         await expect(page.locator('.prayer')).toHaveCount(1);
         await expect(page.locator('.prayer')).toContainText('Evening offering');
         await expect(badge).toHaveCount(0);
+    });
+
+    test('scrolls days horizontally inside the mobile prayer hero', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request, {
+            days: Array.from({
+                length: 12,
+            }, (_, index) => ({
+                dayNumber: index + 1,
+                body: `Prayer for day ${index + 1}`,
+            })),
+        });
+        await page.setViewportSize({
+            width: 390,
+            height: 844,
+        });
+        await page.goto(`/prayer/${prayer.id}`);
+        await waitForHydration(page);
+        const row = page.locator('.day-options');
+        const hero = page.locator('.prayer-hero');
+        expect(await row.evaluate((el) => el.clientWidth)).toBe(await hero.evaluate((el) => el.clientWidth));
+        expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+        await page.getByLabel('Open day 12', {
+            exact: true,
+        }).click();
+        await expect(page.getByText('Day 12 of 12')).toBeVisible();
+        expect(await row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+
+    test('switches prayer variants while keeping shared content', async ({ page, context }) => {
+        await page.goto('/');
+        await waitForHydration(page);
+        await page.locator('.add-prayer').click();
+        await page.locator('input[name="title"]').fill('Prayer with variants');
+        await page.getByText('Prayer variants', {
+            exact: true,
+        }).click();
+        await page.getByPlaceholder('This content appears every variant').fill('Shared opening');
+        const names = page.getByPlaceholder('Variant name');
+        await names.first().fill('Morning');
+        await names.last().fill('Evening');
+        const bodies = page.getByPlaceholder('Content for this variant');
+        await bodies.first().fill('First intention');
+        await bodies.last().fill('Second intention');
+        await page.locator('.compact-header').getByRole('button', {
+            name: 'Create',
+        }).click();
+
+        await expect(page.locator('.prayer .day-option').getByText('Evening')).toBeVisible();
+        const list = await (await context.request.get('/api/prayers')).json();
+        const prayer = list.find((item: { title: string }) => item.title === 'Prayer with variants');
+        expect(prayer.hasVariants).toBe(true);
+        await page.goto(`/prayer/${prayer.id}`);
+        await waitForHydration(page);
+        await expect(page.getByText('First intention')).toBeVisible();
+        await page.getByRole('button', {
+            name: 'Evening',
+            exact: true,
+        }).click();
+        await expect(page.getByText('Second intention')).toBeVisible();
+        await expect(page.getByText('Shared opening')).toBeVisible();
+        await expect(page.getByText('First intention')).toHaveCount(0);
+        await page.goto(`/prayer/${prayer.id}/edit`);
+        await waitForHydration(page);
+        await expect(names.last()).toHaveValue('Evening');
+        await expect(bodies.last()).toHaveValue('Second intention');
     });
 
     test('creates and edits a multi-day prayer', async ({ page, context }) => {
@@ -492,7 +558,7 @@ test.describe('authenticated prayer UI', () => {
         const fields = page.locator('.edit-fields');
         const bar = page.locator('.compact-header');
         const actions = page.locator('.prayer-form .btns');
-        await expect(panel.getByRole('switch')).toHaveCount(3);
+        await expect(panel.getByRole('switch')).toHaveCount(4);
         await expect(panel.locator('time')).toHaveCount(2);
         await expect(panel.getByText('Last edited')).toBeVisible();
         expect((await panel.boundingBox())!.x).toBeGreaterThan((await fields.boundingBox())!.x);

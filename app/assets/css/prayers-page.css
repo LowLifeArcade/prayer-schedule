@@ -907,6 +907,12 @@
                     padding-bottom: 0.2rem;
                 }
 
+                .day-option.variant {
+                    width: auto;
+                    padding-inline: 1.2rem;
+                    white-space: nowrap;
+                }
+
                 .day-option {
                     --day-bg: var(--color-surface-2);
                     flex: 0 0 auto;

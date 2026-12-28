@@ -6,9 +6,9 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
     async create(prayer: PrayerWriteRecord) {
         const statements = [
             this.d1
-                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview, description, category, show_preview) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview, description, category, show_preview, has_variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 .bind(prayer.id, prayer.title, prayer.userId, prayer.visibility, prayer.draftVisibility, prayer.showTitleInThumbnail ? 1 : 0,
-                    prayer.preview, prayer.description, prayer.category, Number(prayer.showPreview)),
+                    prayer.preview, prayer.description, prayer.category, Number(prayer.showPreview), Number(prayer.hasVariants)),
             this.d1.prepare('INSERT INTO prayer_bodies (prayer_id, body) VALUES (?, ?)').bind(prayer.id, prayer.serializedBody),
             this.d1
                 .prepare(`
@@ -40,7 +40,7 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
             this.d1
                 .prepare(`UPDATE prayers
                     SET title = ?, preview = ?, updated_at = unixepoch(), visibility = ?, draft_visibility = ?, show_title_in_thumbnail = ?,
-                        description = ?, category = ?, show_preview = ?
+                        description = ?, category = ?, show_preview = ?, has_variants = ?
                     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`)
                 .bind(
                     prayer.title,
@@ -51,6 +51,7 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
                     prayer.description,
                     prayer.category,
                     Number(prayer.showPreview),
+                    Number(prayer.hasVariants),
                     prayer.id,
                     prayer.userId,
                 ),
@@ -73,9 +74,9 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
         return prayer.days.map((day) =>
             this.d1
                 .prepare(`INSERT INTO prayer_days
-                    (prayer_id, day_number, title, body, image_url, thumbnail_image_url, content_mode)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)`)
-                .bind(prayer.id, day.dayNumber, day.title, day.body, day.imageUrl, day.thumbnailImageUrl, day.contentMode),
+                    (prayer_id, day_number, variant_name, title, body, image_url, thumbnail_image_url, content_mode)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+                .bind(prayer.id, day.dayNumber, day.variantName, day.title, day.body, day.imageUrl, day.thumbnailImageUrl, day.contentMode),
         );
     }
 }

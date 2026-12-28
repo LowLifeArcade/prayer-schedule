@@ -192,6 +192,8 @@ test('reader and list update the public prayed total, including bulk undo', asyn
         name: 'Open prayer actions',
     });
     await expect(page.locator('.prayer-byline')).toBeHidden();
+    await expect(page.locator('.prayer-hero .prayer-details-trigger')).toBeVisible();
+    await expect(page.locator('.desktop-header .prayer-details-trigger')).toHaveCount(0);
     await trigger.click();
     await expect(details).toContainText('Prayed 1 time');
     await expect(details.getByRole('link')).toBeVisible();
