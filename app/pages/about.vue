@@ -1,55 +1,55 @@
 <template>
-    <main class="info-page container">
-        <PrayerNavigation
-            active="context"
-            title="About"
-        />
-        <article class="info-card">
-            <p class="eyebrow">About</p>
-            <h1>Prayer Schedule</h1>
-            <p>Keep your prayers close, follow your daily progress, and discover prayers shared by the community.</p>
-        </article>
-    </main>
+    <InfoPage section="About" heading="About Prayer Schedule">
+        <div class="note">
+            <div>
+                <p>
+                    A morning offering, the Angelus at noon, a prayer for someone who’s ill.
+                    Each of us has a slightly different list.
+                </p>
+                <p>
+                    Prayer Schedule is a place to keep yours. Put your prayers in the order
+                    you say them and check them off as you go. Each morning you’ll have
+                    a fresh list.
+                </p>
+                <p>
+                    If you’re in the middle of a novena, you can pick up where you left off.
+                    The days you’ve finished stay marked.
+                </p>
+                <p>
+                    You can write your own prayers or
+                    <NuxtLink to="/prayers/public">browse prayers others have shared</NuxtLink>.
+                </p>
+                <NuxtLink to="/contact">Contact us</NuxtLink>
+            </div>
+            <img src="/images/christ-and-saints-fresco.png" alt="Christ surrounded by the saints" />
+        </div>
+    </InfoPage>
 </template>
 
+<script setup lang="ts">
+useSeoMeta({
+    title: 'About | Prayer Schedule',
+    description: 'Keep your daily Catholic prayers together, follow a novena, and discover devotions shared by others.',
+});
+</script>
+
 <style scoped>
-.info-page {
-    min-height: 100vh;
-    padding-bottom: calc(11rem + env(safe-area-inset-bottom));
-}
-
-.info-card {
+.note {
     display: grid;
-    gap: 1.4rem;
-    max-width: 82rem;
-    margin: 5rem auto;
-    padding: clamp(2rem, 5vw, 5rem);
-    border: 1px solid var(--color-border);
-    border-radius: var(--card-radius, 1.2rem);
-    corner-shape: var(--surface-corner);
-    background: var(--color-surface);
+    grid-template-columns: 1.35fr 1fr;
+    gap: 5rem;
+    align-items: start;
 }
-
-.eyebrow {
-    color: var(--color-text-muted);
-    font-size: 1.3rem;
-    font-weight: 800;
-    text-transform: uppercase;
+p { margin-bottom: 2rem; }
+img {
+    width: 100%;
+    aspect-ratio: 0.85;
+    object-fit: cover;
+    object-position: 64% center;
+    border-radius: 50% 50% 0 0;
 }
-
-h1 {
-    font-size: clamp(3.2rem, 7vw, 5.6rem);
-}
-
-.info-card p:last-child {
-    max-width: 64rem;
-    font-size: 2rem;
-    line-height: 1.55;
-}
-
-@media (min-width: 1400px) {
-    .info-page {
-        padding-bottom: 4rem;
-    }
+@media (width < 740px) {
+    .note { grid-template-columns: 1fr; gap: 3rem; }
+    img { aspect-ratio: 1.65; object-position: 80% center; }
 }
 </style>

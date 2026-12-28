@@ -30,7 +30,12 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
     const { results } = await db.prepare(`
         SELECT p.id, p.title, p.description, p.category, p.show_preview AS showPreview,
             p.show_title_in_thumbnail AS showTitleInThumbnail, p.preview,
-            u.name AS creatorName, u.avatar_url AS creatorAvatar, p.user_id IS ?1 AS isOwner,
+            p.user_id AS creatorId,
+            CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName,
+            CASE WHEN u.profile_private THEN NULL
+                 WHEN u.profile_picture LIKE 'data:image/jpeg;%' THEN '/api/profile/' || u.uid || '/photo'
+                 ELSE nullif(coalesce(u.profile_picture, u.avatar_url), '') END AS creatorAvatar,
+            p.user_id IS ?1 AS isOwner,
             CASE WHEN length(pb.body) <= 4096 THEN pb.body END AS body,
             substr(${coverSource}, 1, 4096) AS cover,
             (SELECT substr(body, 1, 320) FROM prayer_days WHERE prayer_id = p.id ORDER BY day_number LIMIT 1) AS firstDayText,

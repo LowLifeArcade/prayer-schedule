@@ -161,6 +161,7 @@ export interface PublicPrayerSummary extends PrayerMetadata {
     title: string;
     showTitleInThumbnail: boolean;
     preview: string;
+    creatorId: string;
     creatorName: string | null;
     totalDays: number;
     isAdded: boolean;

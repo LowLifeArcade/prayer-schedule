@@ -148,7 +148,7 @@
 
                 <footer class="prayer-byline">
                     <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
-                    <strong>{{ creatorName }}</strong>
+                    <NuxtLink :to="`/profile/${data.creatorId}`"><strong>{{ creatorName }}</strong></NuxtLink>
                     <span v-if="data.prayerCount" class="prayer-count">
                         Prayed {{ data.prayerCount }} {{ data.prayerCount === 1 ? 'time' : 'times' }}
                     </span>

@@ -1,55 +1,64 @@
 <template>
-    <main class="info-page container">
-        <PrayerNavigation
-            active="context"
-            title="Contact"
-        />
-        <article class="info-card">
-            <p class="eyebrow">Contact</p>
-            <h1>Get in touch</h1>
-            <p>Public contact details for the Prayer Schedule team are not available yet. This page will share them when they are ready.</p>
-        </article>
-    </main>
+    <InfoPage section="Contact" heading="Contact Prayer Schedule">
+        <p>
+            Found a mistake in a prayer? Please send us the link and the correction.
+            You can use the same address for questions and suggestions.
+        </p>
+        <dl>
+            <dt>Email</dt>
+            <dd><a href="mailto:info@prayerschedule.com">info@prayerschedule.com</a></dd>
+            <dt>Mailing address</dt>
+            <dd>
+                <address>{{ mailingAddress }}</address>
+                <button type="button" @click="copyAddress">Copy address</button>
+                <span role="status">{{ copyStatus }}</span>
+            </dd>
+        </dl>
+    </InfoPage>
 </template>
 
-<style scoped>
-.info-page {
-    min-height: 100vh;
-    padding-bottom: calc(11rem + env(safe-area-inset-bottom));
-}
+<script setup lang="ts">
+useSeoMeta({
+    title: 'Contact | Prayer Schedule',
+    description: 'Contact Prayer Schedule by email or mail in Fair Oaks, California.',
+});
 
-.info-card {
-    display: grid;
-    gap: 1.4rem;
-    max-width: 82rem;
-    margin: 5rem auto;
-    padding: clamp(2rem, 5vw, 5rem);
-    border: 1px solid var(--color-border);
-    border-radius: var(--card-radius, 1.2rem);
-    corner-shape: var(--surface-corner);
-    background: var(--color-surface);
-}
-
-.eyebrow {
-    color: var(--color-text-muted);
-    font-size: 1.3rem;
-    font-weight: 800;
-    text-transform: uppercase;
-}
-
-h1 {
-    font-size: clamp(3.2rem, 7vw, 5.6rem);
-}
-
-.info-card p:last-child {
-    max-width: 64rem;
-    font-size: 2rem;
-    line-height: 1.55;
-}
-
-@media (min-width: 1400px) {
-    .info-page {
-        padding-bottom: 4rem;
+const mailingAddress = 'Prayer Schedule\n5430 Dewey Drive\nPMB 310-375\nFair Oaks, CA 95628';
+const copyStatus = ref('');
+async function copyAddress() {
+    try {
+        await navigator.clipboard.writeText(mailingAddress);
+        copyStatus.value = 'Copied';
+    } catch {
+        copyStatus.value = 'Select the address to copy it manually.';
     }
+}
+</script>
+
+<style scoped>
+p { max-width: 62ch; }
+dl {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    margin-top: 4rem;
+}
+dt, dd {
+    padding: 2.8rem 0;
+    border-top: 1px solid var(--color-border-2);
+}
+dt { font-weight: 700; }
+dd { font: 400 clamp(2.25rem, 2.6vw, 3rem)/1.4 Georgia, serif; overflow-wrap: anywhere; }
+address { white-space: pre-line; font-style: normal; user-select: all; }
+button, span { font: 500 1.8rem/1.4 system-ui, sans-serif; }
+button {
+    min-height: 44px;
+    margin: 1rem 1.5rem 0 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+@media (width < 640px) {
+    dl { grid-template-columns: 1fr; }
+    dt { padding: 2rem 0 0; }
+    dd { border: 0; padding-top: 0.5rem; }
 }
 </style>

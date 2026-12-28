@@ -1,6 +1,7 @@
 import { prayerDate, parseContentBlocks, renderSelectedBlocks } from '~~/shared/prayer';
 
 export default defineEventHandler(async (event) => {
+    setHeader(event, 'Cache-Control', 'private, no-store');
     const { id } = getRouterParams(event);
     const { day } = getQuery(event);
     const db = useDatabase();
@@ -14,7 +15,8 @@ export default defineEventHandler(async (event) => {
     const prayer = await db.sql`
         SELECT p.*, mark.day_number AS prayedDayNumber,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
-            u.name AS creatorName, pb.body, pp.user_id AS added_user_id
+            p.user_id AS creatorId,
+            CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName, pb.body, pp.user_id AS added_user_id
         FROM prayers as p
         JOIN prayer_bodies as pb
             ON p.id = pb.prayer_id

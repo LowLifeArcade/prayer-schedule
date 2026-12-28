@@ -23,14 +23,14 @@
             </span>
         </button>
         <footer>
-            <span class="author">
+            <NuxtLink class="author" :to="`/profile/${prayer.creatorId}`">
                 <span class="avatar">
                     {{ author.charAt(0).toLocaleUpperCase() }}
                     <img v-if="prayer.creatorAvatar && !failedAvatar" :src="prayer.creatorAvatar"
                         alt="" loading="lazy" referrerpolicy="no-referrer" @error="failedAvatar = true" />
                 </span>
                 <span class="name">{{ author }}</span>
-            </span>
+            </NuxtLink>
             <span class="prayer-count" role="img" :aria-label="countLabel" :title="countLabel">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m2 18 4-5 3.5-10a1.3 1.3 0 0 1 2.5.5V15l-5 6zM12 9q-2-1-2.5 1L8 14m-3 1 4 3" />
@@ -153,7 +153,8 @@ footer {
     font-size: 1.55rem;
     font-weight: 600;
 }
-.author { min-width: 0; margin-right: auto; }
+.author:hover .name { text-decoration: underline; }
+.author { color: inherit; min-width: 0; margin-right: auto; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar {
     position: relative;

@@ -108,7 +108,7 @@
         >
             <template v-if="selectedPrayer">
                 <div class="prayer-preview">
-                    <p class="eyebrow">{{ selectedPrayer.creatorName || 'Prayer List' }}</p>
+                    <NuxtLink class="eyebrow" :to="`/profile/${selectedPrayer.creatorId}`">{{ selectedPrayer.creatorName || 'Prayer List' }}</NuxtLink>
                     <p v-if="selectedPrayer.description" class="intro">{{ selectedPrayer.description }}</p>
                     <PublicPrayerContent
                         :title="selectedPrayer.title"
