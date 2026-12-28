@@ -14,8 +14,9 @@ export function usePrayerNavigation(prayerId: string) {
         }
     });
 
+    const readerPrayers = computed(() => (loggedIn.value ? orderedPrayers(prayers.value ?? []) : []));
     const neighbors = computed(function getNeighbors() {
-        const items = loggedIn.value ? orderedPrayers(prayers.value ?? []) : [];
+        const items = readerPrayers.value;
         const index = items.findIndex((item) => item.id === prayerId);
         if (index < 0) {
             return {};
@@ -94,6 +95,7 @@ export function usePrayerNavigation(prayerId: string) {
     }
 
     return {
+        readerPrayers,
         neighbors,
         loadingList,
         refreshList,

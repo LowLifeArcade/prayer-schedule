@@ -41,6 +41,7 @@
                 <NuxtLink to="/about">About</NuxtLink>
             </nav>
 
+            <slot name="reader-position" />
             <slot name="bookmark" />
             <button
                 class="icon-button desktop-account-trigger"
@@ -96,6 +97,7 @@
 
                 <div class="compact-actions">
                     <slot name="compact-actions" />
+                    <slot name="reader-position" />
                     <slot name="bookmark" />
                     <button
                         v-if="searchable"

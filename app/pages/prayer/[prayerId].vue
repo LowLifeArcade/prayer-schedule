@@ -21,6 +21,12 @@
             @previous-search-match="movePrayerSearchMatch(-1)"
             @next-search-match="movePrayerSearchMatch(1)"
         >
+            <template #reader-position>
+                <PrayerOverview
+                    :items="readerPrayers"
+                    :prayer-id="prayerId"
+                />
+            </template>
             <template #bookmark>
                 <button
                     v-if="data.isAdded && !data.isDraft"
@@ -273,7 +279,7 @@ import { formatPrayerTitle, variantLabel } from '~~/shared/prayer';
 const route = useRoute();
 const prayerId = route.params.prayerId;
 const savingProgress = ref(false);
-const { neighbors, loadingList, refreshList, move, onTouchStart, onTouchEnd, cancelSwipe } =
+const { readerPrayers, neighbors, loadingList, refreshList, move, onTouchStart, onTouchEnd, cancelSwipe } =
     usePrayerNavigation(prayerId);
 const requestedDayNumber = computed(() => route.query.day || null);
 const { activePrayerTransitionId, getCachedPrayerDetail, setCachedPrayerDetail, toPrayerTransitionName } = usePrayerDetailCache();
