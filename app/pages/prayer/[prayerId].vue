@@ -3,8 +3,7 @@
     <div
         v-else-if="data?.id"
         class="v-prayer"
-        @click="showPrayerActions = false"
-        @keydown.esc="showPrayerActions = false"
+        :class="{ 'is-scrolling': isScrolling }"
     >
         <PrayerTopBar
             :title="readerTitle"
@@ -13,14 +12,25 @@
             :search-query="prayerSearchQuery"
             :search-match-count="prayerSearchMatches.length"
             :active-search-match="activeSearchMatch"
-            :context-actions="contextActions"
             @back="onBack"
             @home="router.push('/')"
             @search="searchPrayerText"
             @previous-search-match="movePrayerSearchMatch(-1)"
             @next-search-match="movePrayerSearchMatch(1)"
-            @context-action="onContextAction"
-        />
+        >
+            <template #reader-actions>
+                <button
+                    class="prayer-details-trigger"
+                    type="button"
+                    aria-label="Open prayer actions"
+                    aria-haspopup="dialog"
+                    title="Prayer details and actions"
+                    @click="detailsDialog.showModal()"
+                >
+                    <SvgDots alt="" height="22" width="22" />
+                </button>
+            </template>
+        </PrayerTopBar>
 
         <button
             v-for="direction in ['previous', 'next']"
@@ -77,35 +87,6 @@
                                 {{ day.dayNumber }}
                             </button>
                         </div>
-                    </div>
-                </div>
-
-                <div
-                    v-if="contextActions.length"
-                    class="prayer-hero-actions"
-                    @click.stop
-                >
-                    <button
-                        class="prayer-hero-menu-trigger"
-                        type="button"
-                        :aria-label="showPrayerActions ? 'Close prayer actions' : 'Open prayer actions'"
-                        :aria-expanded="showPrayerActions"
-                        @click="showPrayerActions = !showPrayerActions"
-                    >
-                        <SvgDots alt="" height="22" width="22" />
-                    </button>
-                    <div
-                        v-if="showPrayerActions"
-                        class="prayer-hero-menu"
-                        role="menu"
-                    >
-                        <button
-                            v-for="action in contextActions"
-                            :key="action.id"
-                            type="button"
-                            role="menuitem"
-                            @click="onContextAction(action.id)"
-                        >{{ action.label }}</button>
                     </div>
                 </div>
             </section>
@@ -166,17 +147,6 @@
                 >
                     <p>{{ data.selectedDayBody }}</p>
                 </section>
-
-                <footer class="prayer-byline">
-                    <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
-                    <NuxtLink :to="`/profile/${data.creatorId}`"><strong>{{ creatorName }}</strong></NuxtLink>
-                    <span v-if="data.prayerCount" class="prayer-count">
-                        Prayed {{ data.prayerCount }} {{ data.prayerCount === 1 ? 'time' : 'times' }}
-                    </span>
-                    <time v-if="createdDate" :datetime="createdDate.toISOString()">
-                        {{ dateFormatter.format(createdDate) }}
-                    </time>
-                </footer>
             </article>
 
             <div
@@ -202,6 +172,56 @@
                 </a>
             </div>
         </main>
+        <dialog
+            ref="detailsDialog"
+            class="prayer-details"
+            aria-labelledby="prayer-details-heading"
+            @click.self="detailsDialog.close()"
+            @close="copyMessage = ''"
+        >
+            <div class="prayer-details-content">
+                <header>
+                    <h2 id="prayer-details-heading">Prayer details</h2>
+                    <button
+                        type="button"
+                        aria-label="Close prayer details"
+                        autofocus
+                        @click="detailsDialog.close()"
+                    >×</button>
+                </header>
+                <div class="prayer-byline">
+                    <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
+                    <NuxtLink :to="`/profile/${data.creatorId}`">By <strong>{{ creatorName }}</strong></NuxtLink>
+                    <span v-if="data.prayerCount" class="prayer-count">
+                        Prayed {{ data.prayerCount }} {{ data.prayerCount === 1 ? 'time' : 'times' }}
+                    </span>
+                    <time v-if="createdDate" :datetime="createdDate.toISOString()">
+                        {{ dateFormatter.format(createdDate) }}
+                    </time>
+                </div>
+                <button
+                    v-if="data.visibility === 'public' && !data.isDraft"
+                    type="button"
+                    @click="copyPrayerLink"
+                >
+                    Copy prayer link
+                </button>
+                <p
+                    v-if="copyMessage"
+                    role="status"
+                >
+                    {{ copyMessage }}
+                </p>
+                <button
+                    v-for="action in contextActions"
+                    :key="action.id"
+                    type="button"
+                    @click="onContextAction(action.id)"
+                >
+                    {{ action.label }}
+                </button>
+            </div>
+        </dialog>
         <ConfirmModal
             :open="showRestartConfirm"
             title="Restart this prayer?"
@@ -252,7 +272,19 @@ const router = useRouter();
 const isEditing = computed(() => route.name === 'prayer-prayerId-edit');
 const previousPath = ref('');
 const showRestartConfirm = ref(false);
-const showPrayerActions = ref(false);
+const detailsDialog = ref(null);
+const copyMessage = ref('');
+const isScrolling = ref(false);
+let scrollTimer;
+
+function quietReadingControls() {
+    isScrolling.value = true;
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(function restoreControls() {
+        isScrolling.value = false;
+    }, 600);
+}
+
 const prayerSearchQuery = ref('');
 const prayerSearchMatches = ref([]);
 const prayerSearchElements = ref([]);
@@ -297,7 +329,7 @@ const progressLabel = computed(() => {
 const activeSearchMatch = computed(() => activeSearchMatchIndex.value + 1);
 
 function onPrayerKey(event) {
-    if (isEditing.value || showRestartConfirm.value || showPrayerActions.value || !data.value?.id) {
+    if (isEditing.value || showRestartConfirm.value || detailsDialog.value?.open || !data.value?.id) {
         return;
     }
 
@@ -318,9 +350,14 @@ function onPrayerKey(event) {
     }
 }
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onPrayerKey));
+onBeforeUnmount(function removeReaderListeners() {
+    window.removeEventListener('keydown', onPrayerKey);
+    window.removeEventListener('scroll', quietReadingControls);
+    clearTimeout(scrollTimer);
+});
 onMounted(() => {
     window.addEventListener('keydown', onPrayerKey);
+    window.addEventListener('scroll', quietReadingControls);
     previousPath.value = String(window.history.state?.back || '');
 });
 
@@ -333,8 +370,19 @@ function onBack() {
     router.back();
 }
 
+async function copyPrayerLink() {
+    const url = location.origin + location.pathname;
+
+    try {
+        await navigator.clipboard.writeText(url);
+        copyMessage.value = 'Link copied';
+    } catch {
+        copyMessage.value = url;
+    }
+}
+
 function onContextAction(id) {
-    showPrayerActions.value = false;
+    detailsDialog.value.close();
 
     if (id === 'edit') {
         router.push({
@@ -593,68 +641,96 @@ async function onRestart() {
         min-width: 0;
     }
 
-    .prayer-hero-actions {
-        position: relative;
-        display: none;
-        flex: none;
-    }
-
-    .prayer-hero-menu-trigger {
+    .prayer-details-trigger,
+    .prayer-details button {
         display: grid;
         place-items: center;
-        width: 4rem;
-        height: 4rem;
-        border: 0;
-        border-radius: 50%;
-        background: transparent;
+        min-width: 4.4rem;
+        min-height: 4.4rem;
+        border-radius: 1rem;
         color: var(--color-text);
         cursor: pointer;
 
         &:hover,
-        &:focus-visible,
-        &[aria-expanded='true'] {
+        &:focus-visible {
             background: var(--color-surface-2);
         }
+    }
 
-        &:focus-visible {
-            outline: 2px solid var(--color-text);
-            outline-offset: 2px;
+    .prayer-details {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: min(44rem, 92vw);
+        max-height: 85dvh;
+        padding: 0;
+        border: 1px solid var(--color-border);
+        border-radius: 2rem;
+        background: var(--color-surface);
+        color: var(--color-text);
+        overscroll-behavior: contain;
+
+        &::backdrop {
+            background: rgb(0 0 0 / 42%);
+        }
+
+        @media (width < 720px) {
+            width: 100%;
+            max-width: 100%;
+            margin-bottom: 0;
+            border-radius: 2rem 2rem 0 0;
+
+            @media (prefers-reduced-motion: no-preference) {
+                &[open] {
+                    animation: show-prayer-details 180ms ease-out;
+                }
+            }
         }
     }
 
-    .prayer-hero-menu-trigger svg {
-        width: 2.2rem;
-        height: 2.2rem;
+    .prayer-details-content {
+        display: grid;
+        gap: 1rem;
+        padding: 1.6rem 2rem calc(2rem + env(safe-area-inset-bottom));
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 2.4rem;
+        }
+
+        h2 {
+            font-size: 2rem;
+        }
+
+        > p {
+            overflow-wrap: anywhere;
+            font-size: 1.4rem;
+        }
+
+        > button {
+            justify-items: start;
+            padding-inline: 1rem;
+            font-size: 1.6rem;
+            font-weight: 600;
+        }
     }
 
-    .prayer-hero-menu {
-        position: absolute;
-        top: calc(100% + 0.6rem);
-        right: 0;
-        z-index: 40;
-        min-width: 17rem;
-        padding: 0.6rem;
-        border: 1px solid var(--color-border-2);
-        border-radius: var(--panel-radius, 0.8rem);
-        corner-shape: var(--surface-corner);
-        background: var(--color-surface-2);
-        box-shadow: 0 1.2rem 2.4rem color-mix(in srgb, var(--black) 22%, transparent);
+    &.is-scrolling :is(.bottom-bar, .prayer-step):not(:focus-within, :hover) {
+        opacity: 0;
+        pointer-events: none;
+    }
 
-        button {
-            display: block;
-            width: 100%;
-            min-height: 3.8rem;
-            padding: 0.8rem 1rem;
-            border-radius: 0.6rem;
-            color: var(--color-text);
-            font-size: 1.4rem;
-            font-weight: 700;
-            text-align: left;
+    @media (width >= 1400px) {
+        .prayer-navigation {
+            position: sticky;
+            top: 0;
+            background: var(--color-bg);
+        }
 
-            &:hover,
-            &:focus-visible {
-                background: var(--color-surface);
-            }
+        .desktop-header {
+            padding-block: 1rem;
         }
     }
 
@@ -784,8 +860,8 @@ async function onRestart() {
         flex-wrap: wrap;
         align-items: center;
         gap: 1rem;
-        margin-top: 3.2rem;
-        padding-top: 1.6rem;
+        padding-block: 1.6rem;
+        border-bottom: 1px solid var(--color-border);
         border-top: 1px solid var(--color-border);
         font-size: 1.4rem;
 
@@ -1020,11 +1096,15 @@ async function onRestart() {
             width: 100%;
         }
     }
+}
 
-    @media (min-width: 1400px) {
-        .prayer-hero-actions {
-            display: block;
-        }
+html:has(.prayer-details[open]) {
+    overflow: hidden;
+}
+
+@keyframes show-prayer-details {
+    from {
+        transform: translateY(100%);
     }
 }
 

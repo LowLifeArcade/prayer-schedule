@@ -180,7 +180,50 @@ test('reader and list update the public prayed total, including bulk undo', asyn
     await expect(tile.getByRole('img', { name: 'Prayed 1 time' })).toBeVisible();
     await page.goto(path);
     await waitForHydration(page);
-    await expect(page.locator('.prayer-byline')).toContainText('Prayed 1 time');
+    const details = page.getByRole('dialog', {
+        name: 'Prayer details',
+    });
+    const trigger = page.getByRole('button', {
+        name: 'Open prayer actions',
+    });
+    await expect(page.locator('.prayer-byline')).toBeHidden();
+    await trigger.click();
+    await expect(details).toContainText('Prayed 1 time');
+    await expect(details.getByRole('link')).toBeVisible();
+    await expect(
+        details.getByRole('button', {
+            name: 'Edit',
+        }),
+    ).toBeVisible();
+    await expect(
+        details.getByRole('button', {
+            name: 'Copy prayer link',
+        }),
+    ).toBeVisible();
+    const desktop = await details.boundingBox();
+    expect(desktop!.y + desktop!.height / 2).toBeCloseTo(450, 0);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await page.setViewportSize({
+        width: 390,
+        height: 844,
+    });
+    await trigger.click();
+    await expect(details).toBeVisible();
+    await expect.poll(async function sheetBottom() {
+        const mobile = await details.boundingBox();
+        return mobile!.y + mobile!.height;
+    }).toBeCloseTo(844, 0);
+    await details
+        .getByRole('button', {
+            name: 'Close prayer details',
+        })
+        .click();
+    await expect(details).toBeHidden();
+    await page.setViewportSize({
+        width: 1440,
+        height: 900,
+    });
     await page.getByRole('button', { name: 'Mark not prayed', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Mark prayed', exact: true })).toBeVisible();
     await page.goto('/');

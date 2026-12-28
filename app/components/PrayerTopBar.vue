@@ -19,6 +19,9 @@
         @mark-all-not-prayed="emit('markAllNotPrayed')"
         @context-action="emit('contextAction', $event)"
     >
+        <template #reader-actions>
+            <slot name="reader-actions" />
+        </template>
         <template #compact-actions>
             <slot name="compact-actions" />
         </template>
