@@ -403,7 +403,8 @@ function rememberUnfinishedPrayer() {
         !data.value?.isAdded ||
         data.value.isDraft ||
         isEditing.value ||
-        pending.value ||
+        data.value.id !== prayerId ||
+        data.value.selectedDayNumber !== selectedDayNumber.value ||
         savingProgress.value ||
         isSelectedDayComplete.value ||
         removedDay === selectedDayNumber.value

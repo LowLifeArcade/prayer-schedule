@@ -42,12 +42,13 @@
                 </button>
             </div>
             <div
-                v-if="loggedIn && bookmarkedPrayer && bookmark"
+                v-if="loggedIn && dailyPrayers.length"
                 class="prayer-chips"
                 role="group"
                 aria-label="Prayer shortcuts"
             >
                 <button
+                    v-if="bookmarkedPrayer && bookmark"
                     type="button"
                     :title="bookmarkedPrayer.title"
                     @click="onPrayerClick(bookmark.id, bookmark.day)"
@@ -63,6 +64,19 @@
                     </svg>
                     Go to bookmark
                 </button>
+                <button
+                    v-else-if="nextPrayer"
+                    type="button"
+                    :title="nextPrayer.title"
+                    @click="onPrayerClick(nextPrayer.id, nextPrayer.currentDayNumber || 1)"
+                >
+                    {{ continuation ? 'Continue praying' : 'Begin praying' }}
+                    <span aria-hidden="true">→</span>
+                </button>
+                <span v-else role="status">
+                    <span aria-hidden="true">✓</span>
+                    All prayers prayed today
+                </span>
             </div>
         </div>
         <HomeGuestView v-if="!loggedIn" />
@@ -111,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPrayerBookmark, orderedPrayers } from '~~/shared/prayer/navigation';
 import type { PrayerSummary } from '~~/shared/prayer';
 
 const { loggedIn } = useUserSession();
@@ -127,9 +142,10 @@ usePrayerReset(function refreshAfterReset() {
 
 const displayedPrayers = ref<PrayerSummary[]>([]);
 const { bookmark, toggleBookmark, clearBookmark } = usePrayerBookmark();
-const bookmarkedPrayer = computed(() =>
-    displayedPrayers.value.find((item) => !item.isDraft && item.id === bookmark.value?.id),
-);
+const dailyPrayers = computed(() => orderedPrayers(displayedPrayers.value));
+const bookmarkedPrayer = computed(() => dailyPrayers.value.find((item) => item.id === bookmark.value?.id));
+const continuation = computed(() => getPrayerBookmark(dailyPrayers.value));
+const nextPrayer = computed(() => continuation.value ?? dailyPrayers.value.find((item) => !item.isPrayed));
 const searchQuery = ref('');
 
 function sortPrayers(items: PrayerSummary[] = []) {
