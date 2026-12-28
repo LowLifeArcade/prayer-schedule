@@ -40,6 +40,7 @@ test('listing fields survive drafts and publication, and editing preserves praye
     for (const invalid of [{ description: 'a'.repeat(281) }, { category: 'Unknown' }]) {
         expect((await api.put(path, { data: { ...listing, ...invalid } })).status()).toBe(422);
     }
+
     expect(await (await api.get(path)).json()).toMatchObject({ category: 'Litanies', description: listing.description });
 });
 
@@ -47,14 +48,22 @@ test('counts a prayer once per person across days and removes only their mark on
     const api = context.request;
     const item = await createPrayer(api, { ...listing, days: [{ dayNumber: 1 }, { dayNumber: 2 }] });
     const path = `/api/prayer/${item.id}`;
-    const mark = (dayNumber: number, isComplete = true) => api.post(path + '/progress', { data: { dayNumber, isComplete } });
-    const summary = async () => (await (await api.get('/api/prayers/public')).json()).find((row: { id: string }) => row.id === item.id);
+
+    function mark(dayNumber: number, isComplete = true) {
+        return api.post(path + '/progress', { data: { dayNumber, isComplete } });
+    }
+
+    async function summary() {
+        return (await (await api.get('/api/prayers/public')).json()).find((row: { id: string }) => row.id === item.id);
+    }
+
     expect(await summary()).toMatchObject({ listCount: 0, prayerCount: 0, totalDays: 2, isOwner: true });
     await loginAs(api, 'member');
     expect((await mark(1)).status()).toBe(404);
     for (const listName of ['default', 'default', 'second']) {
         expect((await api.post(path + '/add', { data: { listName } })).ok()).toBe(true);
     }
+
     expect((await mark(3)).status()).toBe(404);
     for (const day of [1, 1, 2]) expect((await mark(day)).ok()).toBe(true);
     expect(await summary()).toMatchObject({ listCount: 1, prayerCount: 1, totalDays: 2 });
@@ -87,6 +96,7 @@ test('only public prayers expose embedded covers', async ({ context }) => {
         const url = `/api/prayer/${hidden.id}`;
         expect((await api.get(url + '/cover')).status()).toBe(404);
     }
+
     await api.delete('/api/prayer', { params: { id: item.id } });
     expect((await api.get(path + '/cover')).status()).toBe(404);
     expect((await api.post(path + '/progress', { data: { dayNumber: 1 } })).status()).toBe(404);
@@ -132,6 +142,7 @@ test('handles a longer gallery and later-day thumbnails without exposing draft m
     for (let i = 0; i < 19; i++) {
         await createPrayer(api, { ...listing, title: group + ' ' + i, description: 'x'.repeat(280) });
     }
+
     const item = await createPrayer(api, {
         ...listing, title: group + ' Novena', category: 'Novenas',
         days: [{ dayNumber: 1 }, { dayNumber: 2, imageUrl: 'https://example.com/day.jpg', thumbnailImageUrl: 'https://example.com/thumb.jpg' }],

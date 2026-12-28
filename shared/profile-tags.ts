@@ -42,10 +42,16 @@ export const tagGroups: Record<string, string[]> = {
 
 export const featuredTags = ['Traditional', 'Modern', 'Neothomist', 'Rosary', 'St. Joseph', 'St. Therese of Lisieux'];
 export const catalog = Object.values(tagGroups).flat();
-export const normalizeTag = (tag: string) => tag.trim().replace(/\s+/g, ' ').normalize('NFC');
-export const searchKey = (tag: string) => normalizeTag(tag).toLowerCase()
-    .normalize('NFD').replace(/\p{M}/gu, '').replace(/^(?:saint|st\.?)\s+/, 'st ')
-    .replace(/^neo[- ]thomist/, 'neothomist');
+
+export function normalizeTag(tag: string) {
+    return tag.trim().replace(/\s+/g, ' ').normalize('NFC');
+}
+
+export function searchKey(tag: string) {
+    return normalizeTag(tag).toLowerCase()
+        .normalize('NFD').replace(/\p{M}/gu, '').replace(/^(?:saint|st\.?)\s+/, 'st ')
+        .replace(/^neo[- ]thomist/, 'neothomist');
+}
 
 const names = new Map(catalog.map(tag => [searchKey(tag), tag]));
 names.set('st therese', 'St. Therese of Lisieux');

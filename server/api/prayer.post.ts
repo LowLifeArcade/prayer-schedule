@@ -4,7 +4,9 @@ import { D1PrayerWriteRepository } from '../repositories/d1-prayer-write-reposit
 
 export default defineEventHandler(async (event) => {
     const { user } = await getUserSession(event);
-    if (!user) throw createError({ statusCode: 401, message: 'Unauthorized' });
+    if (!user) {
+        throw createError({ statusCode: 401, message: 'Unauthorized' });
+    }
 
     const db = useDatabase();
     const d1 = (await db.getInstance()) as D1Database;
@@ -26,6 +28,7 @@ export default defineEventHandler(async (event) => {
         if (error instanceof PrayerValidationError) {
             throw createError({ statusCode: 422, message: error.message });
         }
+
         console.error({ error });
         throw createError({ statusCode: 422, message: 'could not add prayer' });
     }

@@ -56,6 +56,7 @@ export default defineOAuthGoogleEventHandler({
                     throw innerError;
                 }
             }
+
             await setUserSession(event, { user: { ...user, uid } }, { maxAge: ONE_MONTH });
         } catch (error) {
             console.error({ error, message: 'problem creating or updating user' });

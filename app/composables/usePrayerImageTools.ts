@@ -1,4 +1,4 @@
-let workerPromise: Promise<any> | null = null;
+let workerPromise: Promise<import('tesseract.js').Worker> | null = null;
 
 async function getOcrWorker() {
     if (!import.meta.client) {
@@ -69,6 +69,7 @@ export function usePrayerImageTools() {
             ocrStatus.value = '';
             return text;
         }
+
         const worker = await getOcrWorker();
         const result = await worker.recognize(file);
         const text = result.data.text

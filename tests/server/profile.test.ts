@@ -24,6 +24,7 @@ test('catalog tags are distinct, unaccented and valid profile entries', () => {
         expect(tag).toMatch(/^[ -~]+$/);
         expect(parseProfile({ ...profile, tags: [tag] })?.tags).toEqual([tag]);
     }
+
     for (const tag of featuredTags) expect(catalog).toContain(tag);
 });
 

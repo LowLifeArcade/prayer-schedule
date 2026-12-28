@@ -64,7 +64,13 @@ const hasCover = computed(() => prayer.imageUrl && prayer.imageUrl !== failedCov
 const author = computed(() => prayer.creatorName || 'Prayer List');
 const excerpt = computed(() => tileExcerpt(prayer));
 const countLabel = computed(() => `Prayed ${prayer.prayerCount} ${prayer.prayerCount === 1 ? 'time' : 'times'}`);
-const listLabel = computed(() => !loggedIn ? 'Sign in to add' : prayer.isAdded ? 'Remove from prayers' : 'Add to my prayers');
+const listLabel = computed(function getListLabel() {
+    if (!loggedIn) {
+        return 'Sign in to add';
+    }
+
+    return prayer.isAdded ? 'Remove from prayers' : 'Add to my prayers';
+});
 </script>
 
 <style scoped>

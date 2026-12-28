@@ -22,7 +22,9 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
             ...this.dayStatements(prayer),
         ];
         const [result] = await this.d1.batch(statements);
-        if (!result?.success) throw new Error(result?.error || 'Could not create prayer');
+        if (!result?.success) {
+            throw new Error(result?.error || 'Could not create prayer');
+        }
     }
 
     async update(prayer: PrayerWriteRecord) {
@@ -30,7 +32,9 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
             .prepare('SELECT id, draft_visibility FROM prayers WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
             .bind(prayer.id, prayer.userId)
             .first<{ id: string; draft_visibility: string | null }>();
-        if (!existing || (prayer.draftVisibility && !existing.draft_visibility)) return false;
+        if (!existing || (prayer.draftVisibility && !existing.draft_visibility)) {
+            return false;
+        }
 
         const statements = [
             this.d1
@@ -58,7 +62,10 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
             ...this.dayStatements(prayer),
         ];
         const [result] = await this.d1.batch(statements);
-        if (!result?.success) throw new Error(result?.error || 'Could not update prayer');
+        if (!result?.success) {
+            throw new Error(result?.error || 'Could not update prayer');
+        }
+
         return true;
     }
 

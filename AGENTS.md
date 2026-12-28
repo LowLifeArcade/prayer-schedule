@@ -31,6 +31,14 @@ npm run dev
 
 The development server uses the `dev` bindings in `wrangler.jsonc`. Local D1 data can be rebuilt with `npm run db:fresh`.
 
+## Context and token use
+
+- Start with targeted searches and relevant file sections. Expand only when needed. Reuse findings until the files change.
+- Keep tool output short. Check exit codes and summaries, then inspect relevant log excerpts on failure.
+- Run focused tests while iterating. Keep the validation gates below. Since `check:deploy` includes `check`, run it once when preparing to deploy. Reuse passing results for unchanged code and environment.
+- Keep progress updates brief. Report decisions, blockers, and results without repeating logs.
+- At a major feature boundary in a long thread, suggest a fresh chat and give a short handoff with the current state, verification, and any open work. Finish the requested task first.
+
 ## Validation
 
 For a normal code change, run:

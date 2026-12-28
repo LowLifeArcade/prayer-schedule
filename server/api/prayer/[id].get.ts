@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
     if (!id) {
         throw createError({ statusCode: 400, message: 'Missing prayer id' });
     }
+
     const userId = user?.uid ?? null;
 
     const prayer = await db.sql`
@@ -65,7 +66,10 @@ export default defineEventHandler(async (event) => {
     const progressRows = progress.rows || [];
     const dayNumbers = new Set(dayRows.length ? dayRows.map((item) => Number(item.day_number)) : [1]);
     const completedDays = new Set(progressRows.map((item) => Number(item.day_number)).filter((dayNumber) => dayNumbers.has(dayNumber)));
-    if (dayRows.length <= 1 && !prayerRow.prayedDayNumber) completedDays.clear();
+    if (dayRows.length <= 1 && !prayerRow.prayedDayNumber) {
+        completedDays.clear();
+    }
+
     const requestedDay = Number(day);
     const selectedDay =
         dayRows.find((item) => item.day_number === requestedDay) ||
@@ -81,6 +85,7 @@ export default defineEventHandler(async (event) => {
         selectedDay && selectedDayContentMode === 'dynamic' && selectedDayBody !== prayerRow.body && !composedBlocks.length
             ? selectedDayBody
             : null;
+    const legacyBody = usesLegacyStaticDayBody ? selectedDayBody : prayerRow.body;
     const selectedBlocks = composedBlocks.length ? renderSelectedBlocks(composedBlocks, Number(selectedDay?.day_number || 1)) : [];
 
     return {
@@ -93,9 +98,7 @@ export default defineEventHandler(async (event) => {
                   .map((block) => block.body)
                   .filter(Boolean)
                   .join('\n\n')
-            : usesLegacyStaticDayBody
-              ? selectedDayBody
-              : prayerRow.body,
+            : legacyBody,
         editBody: composedBlocks.length ? '' : prayerRow.body,
         contentBlocks: composedBlocks,
         selectedDayNumber: selectedDay?.day_number || 1,

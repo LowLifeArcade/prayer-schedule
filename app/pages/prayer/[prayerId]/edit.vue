@@ -46,7 +46,10 @@ const { prayer, load: loadPrayerEditor, buildPrayerPayload } = editor;
 watch(
     data,
     (value) => {
-        if (!value?.id) return;
+        if (!value?.id) {
+            return;
+        }
+
         loadPrayerEditor({ ...value, visibility: value.draft_visibility ?? value.visibility });
         initialPrayer = JSON.stringify(prayer);
     },
@@ -54,7 +57,10 @@ watch(
 );
 
 async function onSave(isDraft = false) {
-    if (saving.value) return;
+    if (saving.value) {
+        return;
+    }
+
     saving.value = true;
     errorMessage.value = '';
 
@@ -73,25 +79,40 @@ async function onSave(isDraft = false) {
 }
 
 function onHome() {
-    if (saving.value) return;
-    if (JSON.stringify(prayer) === initialPrayer) return router.push('/');
+    if (saving.value) {
+        return;
+    }
+
+    if (JSON.stringify(prayer) === initialPrayer) {
+        return router.push('/');
+    }
+
     discardTarget.value = 'home';
 }
 
 function confirmCancelEdit() {
     const destination = discardTarget.value;
     discardTarget.value = null;
-    if (destination === 'home') return router.push('/');
+    if (destination === 'home') {
+        return router.push('/');
+    }
+
     void returnFromEdit();
 }
 
 function onBack() {
-    if (data.value?.isDraft) return onHome();
+    if (data.value?.isDraft) {
+        return onHome();
+    }
+
     void returnFromEdit();
 }
 
 function returnFromEdit() {
-    if (data.value?.isDraft) return router.replace('/');
+    if (data.value?.isDraft) {
+        return router.replace('/');
+    }
+
     const returnTo = route.query.returnTo;
 
     if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) {

@@ -9,11 +9,18 @@ export async function readProfile(db: D1Database, uid: string, editing = false) 
                profile_picture AS picture, avatar_url AS avatar, profile_bio AS bio, profile_tags AS tags
         FROM users WHERE uid = ?
     `).bind(uid).first<{ hidden: number; name: string; picture: string | null; avatar: string | null; bio: string; tags: string }>();
-    if (!row) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
-    if (!editing && row.hidden) return { private: true } as const;
+    if (!row) {
+        throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+    }
+
+    if (!editing && row.hidden) {
+        return { private: true } as const;
+    }
+
+    const editablePicture = row.picture === '' ? removedPhoto : row.picture ?? '';
     return {
         private: Boolean(row.hidden), name: row.name, bio: row.bio, tags: uniqueTags(JSON.parse(row.tags) as string[]),
-        picture: editing ? (row.picture === '' ? removedPhoto : row.picture ?? '') : row.picture ?? row.avatar ?? '',
+        picture: editing ? editablePicture : row.picture ?? row.avatar ?? '',
     };
 }
 
@@ -22,7 +29,9 @@ export async function saveProfile(db: D1Database, uid: string, profile: ProfileE
         UPDATE users SET profile_private = ?, profile_name = ?, profile_picture = ?, profile_bio = ?, profile_tags = ?
         WHERE uid = ?
     `).bind(Number(profile.private), profile.name, profile.picture === removedPhoto ? '' : profile.picture || null, profile.bio, JSON.stringify(profile.tags), uid).run();
-    if (!result.meta.changes) throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+    if (!result.meta.changes) {
+        throw createError({ statusCode: 404, statusMessage: 'Profile not found' });
+    }
 }
 
 export async function suggestedTags(db: D1Database, query: string) {

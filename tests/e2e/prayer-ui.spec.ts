@@ -12,6 +12,41 @@ test.describe('authenticated prayer UI', () => {
         await loginBrowser(context);
     });
 
+    test('moves between prayers with desktop controls and tablet swipes', async ({ page, context }) => {
+        await createPrayer(context.request, { title: 'Morning offering' });
+        await createPrayer(context.request, { title: 'Evening prayer' });
+        const prayers = await (await context.request.get('/api/prayers')).json();
+        const [first, second] = prayers.sort(function byPosition(left: { pos: number }, right: { pos: number }) {
+            return left.pos - right.pos;
+        });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(`/prayer/${first.id}`);
+        await waitForHydration(page);
+        const previous = page.getByRole('button', { name: 'Previous prayer' });
+        await expect(previous).toBeHidden();
+        await page.getByRole('button', { name: 'Next prayer' }).click();
+        const heading = page.locator('.prayer-hero h1');
+        await expect(heading).toHaveText(second.title);
+        await expect(previous).toBeVisible();
+        await page.setViewportSize({ width: 768, height: 900 });
+        await expect(previous).toBeHidden();
+
+        async function swipe(x: number, y: number) {
+            const main = page.locator('.prayer-shell');
+            await main.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: 300, clientY: 300 }] });
+            await main.dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: x, clientY: y }] });
+        }
+
+        await swipe(400, 520);
+        await expect(heading).toHaveText(second.title);
+        await swipe(450, 310);
+        await expect(heading).toHaveText(first.title);
+        await swipe(150, 310);
+        await expect(heading).toHaveText(second.title);
+        await page.keyboard.press('ArrowLeft');
+        await expect(heading).toHaveText(first.title);
+    });
+
     test('creates a single-day prayer with a display image and OCR-imported text', async ({ page }) => {
         await page.addInitScript(() => {
             window.__PRAYER_TEST_OCR_TEXT__ = 'Imported Hail Mary text';
@@ -222,7 +257,10 @@ test.describe('authenticated prayer UI', () => {
         await waitForHydration(page);
         await page.getByRole('button', { name: 'Preview Shared Novena' }).click();
         const preview = page.getByRole('dialog', { name: /^Shared Novena/ });
-        const dayButton = (day: number) => preview.getByRole('button', { name: `Day ${day}`, exact: true });
+
+        function dayButton(day: number) {
+            return preview.getByRole('button', { name: `Day ${day}`, exact: true });
+        }
 
         async function expectDay(day: number, headings: string[], ordinal: string) {
             await expect(dayButton(day)).toHaveAttribute('aria-pressed', 'true');
@@ -317,10 +355,14 @@ test.describe('authenticated prayer UI', () => {
         await expect(logo).toHaveText('Public Prayers');
         await expect(logo).toHaveCSS('background-color', 'rgb(178, 34, 34)');
         const header = page.locator('.desktop-header');
-        const centerY = async (selector: string) => header.locator(selector).evaluate((element) => {
-            const { top, height } = element.getBoundingClientRect();
-            return top + height / 2;
-        });
+
+        async function centerY(selector: string) {
+            return header.locator(selector).evaluate(function getCenter(element) {
+                const { top, height } = element.getBoundingClientRect();
+                return top + height / 2;
+            });
+        }
+
         const logoCenter = await centerY('.logo');
         expect(await centerY('.desktop-links')).toBeCloseTo(logoCenter, 0);
         expect(await centerY('.desktop-account-trigger')).toBeCloseTo(logoCenter, 0);
@@ -343,6 +385,7 @@ test.describe('authenticated prayer UI', () => {
             await home.click();
             await expect(page).toHaveURL('/');
         }
+
         await page.goto(`/prayer/${prayer.id}/edit`);
         await waitForHydration(page);
         await page.locator('input[name="title"]').fill('Unsaved title');
@@ -376,10 +419,12 @@ test.describe('authenticated prayer UI', () => {
             ],
         });
         await page.setViewportSize({ width: 390, height: 844 });
-        const edit = async () => {
+
+        async function edit() {
             await page.goto(`/prayer/${prayer.id}/edit`);
             await waitForHydration(page);
-        };
+        }
+
         await edit();
         const days = page.locator('.day-detail');
         const first = days.nth(0);
@@ -405,18 +450,23 @@ test.describe('authenticated prayer UI', () => {
         for (const path of ['/', `/prayer/${prayer.id}/edit`]) {
             await page.goto(path);
             await waitForHydration(page);
-            if (path === '/') await page.locator('.add-prayer').click();
+            if (path === '/') {
+                await page.locator('.add-prayer').click();
+            }
+
             await page.getByText('Multi day prayer', { exact: true }).click();
             await expect(page.locator('.day-detail')).toHaveCount(2);
             for (const selector of ['.content-block', '.day-detail']) {
                 const divider = page.locator(selector).nth(1);
                 expect(await divider.evaluate((item) => getComputedStyle(item, '::before').height)).toBe('1px');
             }
+
             for (const section of await page.locator('.content-block, .day-detail').all()) {
                 await expect(section).toHaveCSS('padding', '0px');
                 await expect(section).toHaveCSS('border-width', '0px');
                 await expect(section).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
             }
+
             await page.setViewportSize({ width: 800, height: 844 });
             await expect(page.locator('.day-detail').first()).not.toHaveCSS('padding', '0px');
             await page.setViewportSize({ width: 390, height: 844 });

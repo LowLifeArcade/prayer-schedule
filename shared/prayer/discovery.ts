@@ -11,6 +11,9 @@ export interface PrayerMetadata {
 }
 
 export function tileExcerpt(prayer: PrayerMetadata & { readPreview: string; preview: string }) {
-    if (prayer.description && !prayer.showPreview) return '';
+    if (prayer.description && !prayer.showPreview) {
+        return '';
+    }
+
     return prayer.readPreview || prayer.preview;
 }

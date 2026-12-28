@@ -7,7 +7,9 @@ function optionalText(value: unknown): string | null {
 }
 
 export function normalizePrayerDays(value: unknown): PrayerDayInput[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value
         .filter(isRecord)

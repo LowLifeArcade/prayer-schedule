@@ -5,7 +5,10 @@ export default defineEventHandler(async (event) => {
     const source = await publicCover(db, getRouterParam(event, 'id') || '');
     setHeader(event, 'Cache-Control', 'private, no-store');
     const image = source?.match(/^data:(image\/(?:png|jpeg|gif|webp|avif));base64,/i);
-    if (!image?.[1]) throw createError({ statusCode: 404, message: 'No cover image' });
+    if (!image?.[1]) {
+        throw createError({ statusCode: 404, message: 'No cover image' });
+    }
+
     setHeader(event, 'Content-Type', image[1]);
     setHeader(event, 'X-Content-Type-Options', 'nosniff');
     try {

@@ -28,7 +28,10 @@ export class PrayerService {
 
     async update(id: string, userId: string, input: PrayerWritePayload) {
         const prayer = this.prepare(id, userId, input);
-        if (!(await this.repository.update(prayer))) throw new PrayerNotFoundError('Prayer not found');
+        if (!(await this.repository.update(prayer))) {
+            throw new PrayerNotFoundError('Prayer not found');
+        }
+
         return prayer;
     }
 
@@ -36,11 +39,16 @@ export class PrayerService {
         if (input.description != null && (typeof input.description !== 'string' || input.description.length > descriptionLimit)) {
             throw new PrayerValidationError(`Description must be at most ${descriptionLimit} characters`);
         }
+
         if (input.category && !prayerCategories.some((category) => category === input.category)) {
             throw new PrayerValidationError('Unknown prayer category');
         }
+
         const payload = normalizePrayerWritePayload(input);
-        if (!payload.title && !payload.draftVisibility) throw new PrayerValidationError('Title is required');
+        if (!payload.title && !payload.draftVisibility) {
+            throw new PrayerValidationError('Title is required');
+        }
+
         return { id, userId, ...payload };
     }
 }

@@ -22,7 +22,28 @@
             @context-action="onContextAction"
         />
 
-        <main class="prayer-shell container">
+        <button
+            v-for="direction in ['previous', 'next']"
+            v-show="neighbors[direction]"
+            :key="direction"
+            type="button"
+            class="prayer-step"
+            :class="direction"
+            :aria-label="direction === 'previous' ? 'Previous prayer' : 'Next prayer'"
+            :title="neighbors[direction]?.title"
+            @click="move(direction)"
+        >
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 5l7 7-7 7" />
+            </svg>
+        </button>
+
+        <main
+            class="prayer-shell container"
+            @touchstart.passive="onTouchStart"
+            @touchend.passive="onTouchEnd"
+            @touchcancel="cancelSwipe"
+        >
             <section class="prayer-hero">
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
@@ -200,6 +221,7 @@ import { formatPrayerTitle } from '~~/shared/prayer';
 // https://www.npmjs.com/package/@chenglou/pretext
 const route = useRoute();
 const prayerId = route.params.prayerId;
+const { neighbors, move, onTouchStart, onTouchEnd, cancelSwipe } = usePrayerNavigation(prayerId);
 const requestedDayNumber = computed(() => route.query.day || null);
 const { activePrayerTransitionId, getCachedPrayerDetail, setCachedPrayerDetail, toPrayerTransitionName } = usePrayerDetailCache();
 const { data, pending, refresh } = useFetch(`/api/prayer/${prayerId}`, {
@@ -239,7 +261,12 @@ const prayerCardStyle = computed(() => ({
     viewTransitionName: activePrayerTransitionId.value === String(prayerId) ? toPrayerTransitionName(prayerId) : 'none',
 }));
 
-usePrayerReset(() => { if (!isEditing.value) void refresh(); });
+usePrayerReset(function refreshAfterReset() {
+    if (!isEditing.value) {
+        void refresh();
+    }
+});
+
 const isSelectedDayComplete = computed(() => data.value?.prayedDayNumber === selectedDayNumber.value);
 const contextActions = computed(() => {
     const actions = [];
@@ -268,7 +295,32 @@ const progressLabel = computed(() => {
     return `${completed} of ${total} days prayed`;
 });
 const activeSearchMatch = computed(() => activeSearchMatchIndex.value + 1);
+
+function onPrayerKey(event) {
+    if (isEditing.value || showRestartConfirm.value || showPrayerActions.value || !data.value?.id) {
+        return;
+    }
+
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) {
+        return;
+    }
+
+    if (event.target !== document.body) {
+        return;
+    }
+
+    if (event.key === 'ArrowLeft') {
+        move('previous');
+    }
+
+    if (event.key === 'ArrowRight') {
+        move('next');
+    }
+}
+
+onBeforeUnmount(() => window.removeEventListener('keydown', onPrayerKey));
 onMounted(() => {
+    window.addEventListener('keydown', onPrayerKey);
     previousPath.value = String(window.history.state?.back || '');
 });
 
@@ -475,6 +527,34 @@ async function onRestart() {
     background:
         linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 78%, transparent), transparent 34rem),
         var(--color-bg);
+
+    .prayer-step {
+        display: none;
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 5.2rem;
+        height: 5.2rem;
+        place-items: center;
+        border: 1px solid var(--color-border);
+        border-radius: 50%;
+        background: var(--color-surface);
+        color: var(--color-text-muted);
+        cursor: pointer;
+
+        &.previous { right: calc(50% + 480px); }
+        &.previous svg { transform: rotate(180deg); }
+        &.next { left: calc(50% + 480px); }
+
+        &:hover, &:focus-visible {
+            color: var(--color-text);
+            border-color: currentColor;
+        }
+
+        @media (width >= 1400px) and (any-pointer: fine) {
+            display: grid;
+        }
+    }
 
     .prayer-shell {
         display: grid;
@@ -835,7 +915,35 @@ async function onRestart() {
             background: var(--color-surface);
         }
 
-        .prayer-shell {
+        .prayer-step {
+        display: none;
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 5.2rem;
+        height: 5.2rem;
+        place-items: center;
+        border: 1px solid var(--color-border);
+        border-radius: 50%;
+        background: var(--color-surface);
+        color: var(--color-text-muted);
+        cursor: pointer;
+
+        &.previous { right: calc(50% + 480px); }
+        &.previous svg { transform: rotate(180deg); }
+        &.next { left: calc(50% + 480px); }
+
+        &:hover, &:focus-visible {
+            color: var(--color-text);
+            border-color: currentColor;
+        }
+
+        @media (width >= 1400px) and (any-pointer: fine) {
+            display: grid;
+        }
+    }
+
+    .prayer-shell {
             padding-inline: 2rem;
         }
 
@@ -848,7 +956,35 @@ async function onRestart() {
     }
 
     @media (width < 560px) {
-        .prayer-shell {
+        .prayer-step {
+        display: none;
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 5.2rem;
+        height: 5.2rem;
+        place-items: center;
+        border: 1px solid var(--color-border);
+        border-radius: 50%;
+        background: var(--color-surface);
+        color: var(--color-text-muted);
+        cursor: pointer;
+
+        &.previous { right: calc(50% + 480px); }
+        &.previous svg { transform: rotate(180deg); }
+        &.next { left: calc(50% + 480px); }
+
+        &:hover, &:focus-visible {
+            color: var(--color-text);
+            border-color: currentColor;
+        }
+
+        @media (width >= 1400px) and (any-pointer: fine) {
+            display: grid;
+        }
+    }
+
+    .prayer-shell {
             gap: 1.8rem;
             padding-top: 0;
         }

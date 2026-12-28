@@ -79,6 +79,7 @@ watch(
                 previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
                 closeButton.value?.focus();
             }
+
             return;
         }
 
@@ -96,6 +97,7 @@ function onViewportResize() {
         if (!previousFocus && document.activeElement instanceof HTMLElement && document.activeElement.getClientRects().length) {
             previousFocus = document.activeElement;
         }
+
         closeButton.value?.focus();
         return;
     }

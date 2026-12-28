@@ -10,6 +10,7 @@ export function prayerDate(now: Date, timeZone = prayerTimeZone): string {
         });
         formatters.set(timeZone, formatter);
     }
+
     const parts = Object.fromEntries(formatter.formatToParts(now).map(({ type, value }) => [type, Number(value)]));
     // Subtract a calendar day before 02:00, never a fixed number of elapsed hours.
     const day = Date.UTC(parts.year!, parts.month! - 1, parts.day! - (parts.hour! < 2 ? 1 : 0));
@@ -22,8 +23,13 @@ export function nextPrayerReset(now: Date, timeZone = prayerTimeZone): number {
     let high = low + 26 * 60;
     while (low + 1 < high) {
         const mid = Math.floor((low + high) / 2);
-        if (prayerDate(new Date(mid * 60000), timeZone) === today) low = mid;
-        else high = mid;
+        if (prayerDate(new Date(mid * 60000), timeZone) === today) {
+            low = mid;
+        }
+        else {
+            high = mid;
+        }
     }
+
     return high * 60000;
 }

@@ -19,6 +19,9 @@ export default defineEventHandler(async () => {
         d1.prepare(`DELETE FROM users WHERE uid IN (${placeholders})`).bind(...userIds),
     ];
     const results = await d1.batch(statements);
-    if (results.some((result) => !result.success)) throw createError({ statusCode: 500, message: 'Could not reset test data' });
+    if (results.some((result) => !result.success)) {
+        throw createError({ statusCode: 500, message: 'Could not reset test data' });
+    }
+
     return { reset: true };
 });

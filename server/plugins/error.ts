@@ -1,11 +1,11 @@
 // server/plugins/error.ts
 export default defineNitroPlugin((nitroApp) => {
-    nitroApp.hooks.hook('error', (error: any, { event }) => {
+    nitroApp.hooks.hook('error', (error, { event }) => {
         if (!event) {
             return;
         }
 
-        if (error.statusCode && error.statusCode < 500) {
+        if ('statusCode' in error && typeof error.statusCode === 'number' && error.statusCode && error.statusCode < 500) {
             return;
         }
 

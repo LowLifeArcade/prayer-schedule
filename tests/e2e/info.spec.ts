@@ -13,6 +13,7 @@ for (const width of [390, 1440]) {
         if (width === 390) {
             await page.getByRole('button', { name: 'Account and appearance' }).click();
         }
+
         await page.getByRole('link', { name: 'Contact', exact: true }).click();
         await expect(page.getByRole('link', { name: 'info@prayerschedule.com' })).toHaveAttribute('href', 'mailto:info@prayerschedule.com');
         const address = 'Prayer Schedule\n5430 Dewey Drive\nPMB 310-375\nFair Oaks, CA 95628';

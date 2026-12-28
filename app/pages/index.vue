@@ -90,10 +90,19 @@ const { ocrStatus, clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePr
 const { activePrayerTransitionId, prefetchPrayerDetail, prefetchPrayerDetails, toPrayerTransitionName } = usePrayerDetailCache();
 
 const { data: prayers, pending, refresh, execute } = await useFetch<PrayerSummary[]>('/api/prayers');
-usePrayerReset(() => { if (loggedIn.value) void refresh(); });
+usePrayerReset(function refreshAfterReset() {
+    if (loggedIn.value) {
+        void refresh();
+    }
+});
+
 const displayedPrayers = ref<PrayerSummary[]>([]);
 const searchQuery = ref('');
-const sortPrayers = (items: PrayerSummary[] = []) => [...items].sort((a, b) => a.pos - b.pos);
+
+function sortPrayers(items: PrayerSummary[] = []) {
+    return [...items].sort((a, b) => a.pos - b.pos);
+}
+
 const filteredPrayers = computed({
     get() {
         const query = searchQuery.value.trim().toLocaleLowerCase();
@@ -178,17 +187,22 @@ async function openPrayerEditor() {
 }
 
 function requestCancelCreate() {
-    if (!creatingPrayer.value) showCancelConfirm.value = true;
+    if (!creatingPrayer.value) {
+        showCancelConfirm.value = true;
+    }
 }
 
 const openMenuId = ref<string | null>(null);
 const restartPrayer = ref<PrayerSummary | null>(null);
 
-const toggleMenu = (id: string) => {
+function toggleMenu(id: string) {
     openMenuId.value = openMenuId.value === id ? null : id;
-};
+}
 
-const closeMenu = () => (openMenuId.value = null);
+function closeMenu() {
+    openMenuId.value = null;
+}
+
 function getPrayerTileStyle(prayerId: string) {
     const id = String(prayerId);
 
@@ -203,6 +217,7 @@ async function onPrayerClick(prayerId: string, dayNumber: number) {
         await router.push(`/prayer/${prayerId}/edit`);
         return;
     }
+
     const routeLocation = {
         name: 'prayer-prayerId',
         params: {
@@ -210,7 +225,10 @@ async function onPrayerClick(prayerId: string, dayNumber: number) {
         },
         query: dayNumber ? { day: dayNumber } : undefined,
     };
-    const navigate = () => router.push(routeLocation);
+
+    function navigate() {
+        return router.push(routeLocation);
+    }
 
     activePrayerTransitionId.value = String(prayerId);
     prefetchPrayerDetail(prayerId, dayNumber).catch((error) => {
@@ -286,7 +304,10 @@ async function confirmRestartPrayer() {
 const markingAll = ref(false);
 
 async function onMarkAllCurrentDaysNotPrayed() {
-    if (markingAll.value) return;
+    if (markingAll.value) {
+        return;
+    }
+
     closeMenu();
     const items = displayedPrayers.value.filter((item) => item.isPrayed);
     markingAll.value = true;
@@ -311,7 +332,10 @@ function onEdit(prayerId: string) {
 }
 
 async function onAddPrayer(isDraft = false) {
-    if (creatingPrayer.value) return;
+    if (creatingPrayer.value) {
+        return;
+    }
+
     creatingPrayer.value = true;
     createErrorMessage.value = '';
     try {

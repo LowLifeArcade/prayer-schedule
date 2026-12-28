@@ -31,6 +31,7 @@ test('edit a profile, reuse public tags and follow a creator link on mobile', as
         await input.fill(value);
         await input.press('Enter');
     }
+
     await expect(page.getByRole('list', { name: 'Interests' }).getByRole('listitem')).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole('button', { name: 'Save profile' }).click();
@@ -59,6 +60,7 @@ test('private details stay out of anonymous responses, bylines and suggestions',
     for (const invalid of [{ tags: [42] }, { picture: 'javascript:alert(1)' }, { bio: 'x'.repeat(401) }, { private: 'false' }]) {
         expect((await owner.put('/api/profile', { data: { ...data, ...invalid } })).status()).toBe(422);
     }
+
     expect((await owner.put('/api/profile', { data })).ok()).toBeTruthy();
     expect(await (await request.get(path)).json()).toEqual(data);
     expect((await owner.put('/api/profile', { data: { ...data, private: true } })).ok()).toBeTruthy();

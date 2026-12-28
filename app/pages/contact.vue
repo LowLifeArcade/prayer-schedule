@@ -25,6 +25,7 @@ useSeoMeta({
 
 const mailingAddress = 'Prayer Schedule\n5430 Dewey Drive\nPMB 310-375\nFair Oaks, CA 95628';
 const copyStatus = ref('');
+
 async function copyAddress() {
     try {
         await navigator.clipboard.writeText(mailingAddress);

@@ -41,18 +41,24 @@ function close() {
     busy.value = false;
     error.value = '';
 }
+
 function select(value: string) {
     picture.value = value;
     close();
 }
+
 async function upload() {
     const file = picker.value?.files?.[0];
-    if (!file || !picker.value) return;
+    if (!file || !picker.value) {
+        return;
+    }
+
     picker.value.value = '';
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
         error.value = 'Choose a JPG, PNG or WebP file up to 10 MB.';
         return;
     }
+
     const current = ++selection;
     busy.value = true;
     error.value = '';
@@ -61,24 +67,37 @@ async function upload() {
         const image = new Image();
         image.src = url;
         await image.decode();
-        if (selection !== current) return;
+        if (selection !== current) {
+            return;
+        }
+
         const side = Math.min(image.naturalWidth, image.naturalHeight);
         const canvas = document.createElement('canvas');
         const size = Math.min(side, 384);
         canvas.width = canvas.height = size;
         const ctx = canvas.getContext('2d');
-        if (!ctx || !size) throw new Error();
+        if (!ctx || !size) {
+            throw new Error();
+        }
+
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, size, size);
         ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
         const photo = canvas.toDataURL('image/jpeg', 0.82);
-        if (photo.length > maxPhotoLength) throw new Error();
+        if (photo.length > maxPhotoLength) {
+            throw new Error();
+        }
+
         select(photo);
     } catch {
-        if (current === selection) error.value = 'Couldn’t read that photo. Try a different image.';
+        if (current === selection) {
+            error.value = 'Couldn’t read that photo. Try a different image.';
+        }
     } finally {
         URL.revokeObjectURL(url);
-        if (current === selection) busy.value = false;
+        if (current === selection) {
+            busy.value = false;
+        }
     }
 }
 </script>

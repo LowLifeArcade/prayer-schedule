@@ -183,8 +183,11 @@ const tiles = computed(() => {
     // Give an illustrated prayer the wide slot in each group without changing filter membership.
     for (let start = 0; start < items.length; start += 5) {
         const offset = items.slice(start, start + 5).findIndex((item) => item.imageUrl);
-        if (offset > 0) items.splice(start, 0, ...items.splice(start + offset, 1));
+        if (offset > 0) {
+            items.splice(start, 0, ...items.splice(start + offset, 1));
+        }
     }
+
     return items;
 });
 watch([category, searchQuery], () => {
@@ -196,7 +199,9 @@ const actionError = ref('');
 const selectedPrayerId = ref<string | null>(null);
 const previewOpen = ref(false);
 watch(previewOpen, (open) => {
-    if (!open) selectedPrayerId.value = null;
+    if (!open) {
+        selectedPrayerId.value = null;
+    }
 });
 const updatingPrayerId = ref<string | null>(null);
 const openMenuId = ref<string | null>(null);
@@ -312,7 +317,10 @@ function onPreviewDayChange(dayNumber: number) {
 }
 
 async function onTogglePrayer(prayer: PublicPrayerSummary) {
-    if (!loggedIn.value) return navigateTo('/auth/google', { external: true });
+    if (!loggedIn.value) {
+        return navigateTo('/auth/google', { external: true });
+    }
+
     actionError.value = '';
     if (updatingPrayerId.value !== null) {
         return;
@@ -338,6 +346,7 @@ async function onTogglePrayer(prayer: PublicPrayerSummary) {
                 },
             });
         }
+
         await refresh();
     } catch {
         actionError.value = 'Could not update your list. Please try again.';

@@ -29,6 +29,7 @@ const { user } = useUserSession();
 const { data: profile, error } = await useFetch(() => `/api/profile/${encodeURIComponent(String(route.params.uid))}` as const);
 const copied = ref(false);
 const fallback = ref('');
+
 async function copyLink() {
     const url = location.origin + location.pathname;
     try {
@@ -36,6 +37,7 @@ async function copyLink() {
         copied.value = true;
     } catch { fallback.value = url; }
 }
+
 useSeoMeta({ title: 'Profile | Prayer Schedule', robots: 'noindex' });
 </script>
 

@@ -72,29 +72,50 @@ const groups = ['Suggested', ...Object.keys(tagGroups), 'Community'];
 const active = ref('Suggested');
 const limit = ref(12);
 watch([entry, active], () => { limit.value = 12; });
-const hasTag = (tag: string) => form.value?.tags.some(item => item.toLowerCase() === tag.toLowerCase());
+
+function hasTag(tag: string) {
+    return form.value?.tags.some(item => item.toLowerCase() === tag.toLowerCase());
+}
+
 const matches = computed(() => {
     const term = searchKey(entry.value);
     const community = suggestions.value ?? [];
-    const tags = term ? uniqueTags([...catalog, ...community])
-        : active.value === 'Suggested' ? uniqueTags([...featuredTags, ...community.slice(0, 6)])
-        : active.value === 'Community' ? community : tagGroups[active.value] ?? [];
+    let tags: string[];
+    if (term) {
+        tags = uniqueTags([...catalog, ...community]);
+    } else if (active.value === 'Suggested') {
+        tags = uniqueTags([...featuredTags, ...community.slice(0, 6)]);
+    } else {
+        tags = active.value === 'Community' ? community : tagGroups[active.value] ?? [];
+    }
+
     return tags.filter(tag => !hasTag(tag) && searchKey(tag).includes(term));
 });
 const choices = computed(() => matches.value.slice(0, limit.value));
 
 function addTag(value: string) {
     const tag = canonicalTag(value);
-    if (!form.value || !tag || form.value.tags.length >= tagLimit) return;
-    if (!hasTag(tag)) form.value.tags.push(tag);
+    if (!form.value || !tag || form.value.tags.length >= tagLimit) {
+        return;
+    }
+
+    if (!hasTag(tag)) {
+        form.value.tags.push(tag);
+    }
+
     entry.value = '';
 }
+
 async function save() {
-    if (!form.value || !user.value || saving.value) return;
+    if (!form.value || !user.value || saving.value) {
+        return;
+    }
+
     if (!form.value.name.trim()) {
         message.value = 'Please enter a display name.';
         return;
     }
+
     addTag(entry.value);
     saving.value = true;
     message.value = '';

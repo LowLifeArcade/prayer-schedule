@@ -12,6 +12,7 @@ export function usePrayerReset(refresh: () => void) {
             previous = current;
             refresh();
         }
+
         timer = setTimeout(checkDate, nextPrayerReset(now) - now.getTime() + 100);
     }
 

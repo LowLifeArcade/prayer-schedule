@@ -108,13 +108,17 @@ export default defineEventHandler(async (event) => {
         const completedDays = new Set(
             (completedByPrayer.get(prayer.id) || []).map((item) => item.day_number).filter((dayNumber) => availableDayNumbers.has(dayNumber)),
         );
-        if (prayerDays.length <= 1 && !prayer.prayedDayNumber) completedDays.clear();
+        if (prayerDays.length <= 1 && !prayer.prayedDayNumber) {
+            completedDays.clear();
+        }
+
         const currentDay = prayerDays.find((day) => !completedDays.has(day.day_number)) || prayerDays.at(-1);
         const composedBlocks = parseContentBlocks(prayer.body);
         const contentImageUrl = getFirstContentImageUrl(composedBlocks, currentDay?.body || prayer.body);
         const composedPreview = composedBlocks.length
             ? renderContentBlocks(composedBlocks, currentDay?.day_number || 1).substring(0, 200)
             : null;
+        const dayPreview = currentDay?.content_mode === 'static' ? currentDay.body?.substring(0, 200) : null;
         const { body: _body, ...prayerSummary } = prayer;
 
         return {
@@ -130,11 +134,7 @@ export default defineEventHandler(async (event) => {
             completedDays: completedDays.size,
             isPrayed: Boolean(prayer.prayedDayNumber),
             currentDayNumber: currentDay?.day_number || 1,
-            currentDayPreview: composedBlocks.length
-                ? composedPreview
-                : currentDay?.content_mode === 'static'
-                  ? currentDay.body?.substring(0, 200) || prayer.preview
-                  : prayer.preview,
+            currentDayPreview: composedPreview ?? (dayPreview || prayer.preview),
             currentDayImageUrl: currentDay?.thumbnail_image_url || currentDay?.image_url || contentImageUrl,
             hasDynamicContent: prayerDays.some((day) => day.content_mode === 'dynamic'),
         };

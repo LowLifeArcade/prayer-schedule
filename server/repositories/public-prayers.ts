@@ -52,8 +52,8 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
 
     return results.map(({ body, cover, firstDayText, ...row }) => {
         const source = cover || getFirstContentImageUrl([], body);
-        const imageUrl = source?.startsWith('data:image/') ? `/api/prayer/${row.id}/cover`
-            : source && /^https?:\/\//i.test(source) ? source : null;
+        const remoteImage = source && /^https?:\/\//i.test(source) ? source : null;
+        const imageUrl = source?.startsWith('data:image/') ? `/api/prayer/${row.id}/cover` : remoteImage;
         return {
             ...row,
             imageUrl,
@@ -72,6 +72,9 @@ export async function publicCover(db: D1Database, id: string) {
         FROM prayers p JOIN prayer_bodies pb ON pb.prayer_id = p.id
         WHERE p.id = ? AND p.visibility = 'public' AND p.deleted_at IS NULL AND p.draft_visibility IS NULL
     `).bind(id).first<{ body: string | null; cover: string | null }>();
-    if (!row) return null;
+    if (!row) {
+        return null;
+    }
+
     return row.cover || getFirstContentImageUrl([], row.body);
 }

@@ -11,7 +11,9 @@ function text(value: unknown): string {
 }
 
 function normalizeDynamicDays(value: unknown): PrayerDynamicContentDay[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value
         .filter(isRecord)
@@ -24,10 +26,14 @@ function normalizeDynamicDays(value: unknown): PrayerDynamicContentDay[] {
 }
 
 export function normalizeContentBlocks(value: unknown, keepIncomplete = false): PrayerContentBlock[] {
-    if (!Array.isArray(value)) return [];
+    if (!Array.isArray(value)) {
+        return [];
+    }
 
     return value.flatMap((candidate, index): PrayerContentBlock[] => {
-        if (!isRecord(candidate)) return [];
+        if (!isRecord(candidate)) {
+            return [];
+        }
 
         const id = String(candidate.id || `block-${index + 1}`);
         if (candidate.type === 'dynamic') {
@@ -63,7 +69,9 @@ export function normalizeContentBlocks(value: unknown, keepIncomplete = false): 
 }
 
 export function parseContentBlocks(body: unknown, keepIncomplete = false): PrayerContentBlock[] {
-    if (typeof body !== 'string') return [];
+    if (typeof body !== 'string') {
+        return [];
+    }
 
     try {
         const value: unknown = JSON.parse(body);
@@ -87,10 +95,17 @@ export function renderContentBlocks(blocks: PrayerContentBlock[], dayNumber: num
         .map((block) => {
             if (block.type === 'dynamic') {
                 const day = block.days.find((item) => item.dayNumber === dayNumber);
-                if (!day?.title && !day?.body) return '';
+                if (!day?.title && !day?.body) {
+                    return '';
+                }
+
                 return [block.showSectionName === false ? '' : block.name, day.title, day.body].filter(Boolean).join('\n');
             }
-            if (block.type === 'image') return block.title || block.alt;
+
+            if (block.type === 'image') {
+                return block.title || block.alt;
+            }
+
             return [block.title, block.body].filter(Boolean).join('\n');
         })
         .filter(Boolean)
@@ -104,26 +119,39 @@ export function renderSelectedBlocks(blocks: PrayerContentBlock[], dayNumber: nu
             const selected = { id: block.id, type: block.type, name: block.showSectionName === false ? '' : block.name, title: day?.title || '', body: day?.body || '' };
             return selected.title || selected.body ? [selected] : [];
         }
+
         if (block.type === 'image') {
             const selected = { ...block, body: '' };
             return selected.title || selected.imageUrl ? [selected] : [];
         }
+
         return block.title || block.body ? [{ ...block }] : [];
     });
 }
 
 export function getFirstContentImageUrl(blocks: PrayerContentBlock[], body: unknown): string | null {
     const imageBlock = blocks.find((block) => block.type === 'image' && block.imageUrl);
-    if (imageBlock?.type === 'image') return imageBlock.imageUrl;
-    if (typeof body !== 'string') return null;
+    if (imageBlock?.type === 'image') {
+        return imageBlock.imageUrl;
+    }
+
+    if (typeof body !== 'string') {
+        return null;
+    }
 
     const markdownImage = body.match(/!\[[^\]]*]\(([^)\s]+)[^)]*\)/);
-    if (markdownImage?.[1]) return markdownImage[1];
+    if (markdownImage?.[1]) {
+        return markdownImage[1];
+    }
+
     return body.match(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i)?.[1] || null;
 }
 
 export function getReadablePreview(body: unknown, fallback: string, limit = 900): string {
     const blocks = parseContentBlocks(body);
-    if (blocks.length) return renderContentBlocks(blocks, 1).substring(0, limit);
+    if (blocks.length) {
+        return renderContentBlocks(blocks, 1).substring(0, limit);
+    }
+
     return typeof body === 'string' && body.trim() ? body.substring(0, limit) : fallback;
 }

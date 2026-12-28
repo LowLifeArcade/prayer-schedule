@@ -17,7 +17,9 @@ export async function recordProgress(
             AND (?3 OR EXISTS (SELECT 1 FROM prayer_days WHERE prayer_id = p.id AND day_number = ?4)
                 OR (?4 = 1 AND NOT EXISTS (SELECT 1 FROM prayer_days WHERE prayer_id = p.id)))
     `).bind(prayerId, userId, Number(reset), dayNumber).first();
-    if (!available) return false;
+    if (!available) {
+        return false;
+    }
 
     const removeToday = db.prepare(
         'DELETE FROM prayer_daily_marks WHERE prayer_id = ? AND user_id = ? AND prayer_date = ?',
@@ -46,7 +48,9 @@ export async function recordProgress(
                 WHERE prayer_id = ? AND user_id = ? AND day_number = ? AND completed_at = ?`)
                 .bind(prayerId, userId, dayNumber, previous.completed_at));
         }
+
         await db.batch(statements);
     }
+
     return true;
 }
