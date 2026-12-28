@@ -25,7 +25,7 @@
                 <button
                     v-if="data.isAdded && !data.isDraft"
                     type="button"
-                    class="prayer-details-trigger"
+                    class="prayer-bookmark-trigger"
                     :aria-pressed="isBookmarked"
                     :aria-label="isBookmarked ? 'Remove bookmark' : 'Bookmark this place'"
                     :title="isBookmarked ? 'Remove bookmark' : 'Bookmark this place'"
@@ -813,6 +813,7 @@ async function onRestart() {
         min-width: 0;
     }
 
+    .prayer-bookmark-trigger,
     .prayer-details-trigger,
     .prayer-details button {
         display: grid;
