@@ -96,7 +96,6 @@
 
                 <div class="compact-actions">
                     <slot name="compact-actions" />
-                    <slot name="reader-actions" />
                     <button
                         v-if="searchable"
                         class="icon-button search-toggle"
@@ -110,6 +109,7 @@
                             <path d="m16 16 5 5" />
                         </svg>
                     </button>
+                    <slot name="reader-actions" />
                     <button
                         v-if="showMarkAllNotPrayed || contextActions.length"
                         class="icon-button dots-button"

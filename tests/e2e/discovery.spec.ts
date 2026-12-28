@@ -180,6 +180,11 @@ test('reader and list update the public prayed total, including bulk undo', asyn
     await expect(tile.getByRole('img', { name: 'Prayed 1 time' })).toBeVisible();
     await page.goto(path);
     await waitForHydration(page);
+    const prayedCheck = page.getByRole('img', {
+        name: 'Prayed today',
+    });
+    await expect(prayedCheck).toBeVisible();
+    await expect(page.locator('.prayer-navigation')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     const details = page.getByRole('dialog', {
         name: 'Prayer details',
     });
@@ -208,6 +213,9 @@ test('reader and list update the public prayed total, including bulk undo', asyn
         width: 390,
         height: 844,
     });
+    await expect(prayedCheck).toBeVisible();
+    await expect(page.locator('.compact-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.locator('.search-toggle + .prayer-details-trigger')).toBeVisible();
     await trigger.click();
     await expect(details).toBeVisible();
     await expect.poll(async function sheetBottom() {
@@ -225,6 +233,7 @@ test('reader and list update the public prayed total, including bulk undo', asyn
         height: 900,
     });
     await page.getByRole('button', { name: 'Mark not prayed', exact: true }).click();
+    await expect(prayedCheck).toBeHidden();
     await expect(page.getByRole('button', { name: 'Mark prayed', exact: true })).toBeVisible();
     await page.goto('/');
     await waitForHydration(page);

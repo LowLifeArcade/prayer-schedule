@@ -55,6 +55,13 @@
             @touchcancel="cancelSwipe"
         >
             <section class="prayer-hero">
+                <span
+                    v-if="isSelectedDayComplete"
+                    class="prayed-check"
+                    role="img"
+                    aria-label="Prayed today"
+                    title="Prayed today"
+                >✓</span>
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
                     <h1>{{ readerTitle }}</h1>
@@ -620,7 +627,18 @@ async function onRestart() {
         padding-bottom: calc(11rem + env(safe-area-inset-bottom));
     }
 
+    .compact-header {
+        background: transparent;
+        border-bottom: none;
+    }
+
     .prayer-hero {
+        position: relative;
+
+        &:has(.prayed-check) {
+            padding-right: 4.4rem;
+        }
+
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
@@ -632,6 +650,21 @@ async function onRestart() {
             flex-direction: column;
             gap: 1.8rem;
         }
+    }
+
+    .prayed-check {
+        position: absolute;
+        top: 1.2rem;
+        right: 0;
+        display: grid;
+        place-items: center;
+        width: 3.2rem;
+        height: 3.2rem;
+        border-radius: 50%;
+        background: #2f7464;
+        color: #fff;
+        font-size: 1.8rem;
+        font-weight: 900;
     }
 
     .hero-copy {
@@ -726,7 +759,7 @@ async function onRestart() {
         .prayer-navigation {
             position: sticky;
             top: 0;
-            background: var(--color-bg);
+            backdrop-filter: blur(14px);
         }
 
         .desktop-header {
@@ -991,10 +1024,6 @@ async function onRestart() {
 
     @media (width < 720px) {
         background: var(--color-surface);
-
-        .compact-header {
-            background: var(--color-surface);
-        }
 
         .prayer-step {
         display: none;
