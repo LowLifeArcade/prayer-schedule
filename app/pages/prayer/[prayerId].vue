@@ -3,7 +3,10 @@
     <div
         v-else-if="data?.id"
         class="v-prayer"
-        :class="{ 'is-scrolling': isScrolling }"
+        :class="{
+            'is-scrolling': isScrolling,
+            'hide-bottom-bar': hideBottomBar,
+        }"
     >
         <PrayerTopBar
             :title="readerTitle"
@@ -282,9 +285,19 @@ const showRestartConfirm = ref(false);
 const detailsDialog = ref(null);
 const copyMessage = ref('');
 const isScrolling = ref(false);
+const hideBottomBar = ref(false);
+let previousScrollY = 0;
 let scrollTimer;
 
 function quietReadingControls() {
+    // Ignore elastic overscroll at either edge of the page.
+    const limit = document.documentElement.scrollHeight - window.innerHeight;
+    const currentScrollY = Math.max(0, Math.min(window.scrollY, limit));
+    if (currentScrollY !== previousScrollY) {
+        hideBottomBar.value = currentScrollY > previousScrollY;
+        previousScrollY = currentScrollY;
+    }
+
     isScrolling.value = true;
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(function restoreControls() {
@@ -364,6 +377,7 @@ onBeforeUnmount(function removeReaderListeners() {
 });
 onMounted(() => {
     window.addEventListener('keydown', onPrayerKey);
+    previousScrollY = Math.max(0, window.scrollY);
     window.addEventListener('scroll', quietReadingControls);
     previousPath.value = String(window.history.state?.back || '');
 });
@@ -750,7 +764,8 @@ async function onRestart() {
         }
     }
 
-    &.is-scrolling :is(.bottom-bar, .prayer-step):not(:focus-within, :hover) {
+    &.hide-bottom-bar .bottom-bar:not(:focus-within),
+    &.is-scrolling .prayer-step:not(:focus-within, :hover) {
         opacity: 0;
         pointer-events: none;
     }

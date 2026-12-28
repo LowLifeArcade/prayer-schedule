@@ -257,3 +257,29 @@ test('an open list requests fresh markers at 2 am Pacific without a reload', asy
     await page.clock.fastForward(61000);
     expect((await updated).ok()).toBe(true);
 });
+
+test('mobile navigation stays hidden during a reading pause until scrolling up', async function mobileBar({ page, context }) {
+    const item = await createPrayer(context.request, {
+        ...listing,
+        contentBlocks: [
+            {
+                type: 'static',
+                body: 'Grant us peace. '.repeat(150),
+            },
+        ],
+    });
+    await page.setViewportSize({
+        width: 390,
+        height: 844,
+    });
+    await page.goto(`/prayer/${item.id}`);
+    await waitForHydration(page);
+    const bar = page.locator('.bottom-bar');
+    await expect(bar).toHaveCSS('opacity', '1');
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect(bar).toHaveCSS('opacity', '0');
+    await expect(page.locator('.v-prayer')).not.toHaveClass(/is-scrolling/);
+    await expect(bar).toHaveCSS('opacity', '0');
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(bar).toHaveCSS('opacity', '1');
+});
