@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import { filterPrayers } from '~~/shared/prayer/search';
 import { getPrayerBookmark, orderedPrayers } from '~~/shared/prayer/navigation';
 import type { PrayerSummary } from '~~/shared/prayer';
 
@@ -154,8 +155,7 @@ function sortPrayers(items: PrayerSummary[] = []) {
 
 const filteredPrayers = computed({
     get() {
-        const query = searchQuery.value.trim().toLocaleLowerCase();
-        return query ? displayedPrayers.value.filter((prayer) => prayer.title.toLocaleLowerCase().includes(query)) : displayedPrayers.value;
+        return filterPrayers(displayedPrayers.value, searchQuery.value);
     },
     set(items: PrayerSummary[]) {
         if (!searchQuery.value.trim()) {

@@ -162,6 +162,7 @@ export interface PrayerSummary {
     completedDays: number;
     isPrayed: boolean;
     currentDayNumber: number;
+    searchText: string;
     currentDayPreview: string;
     currentDayImageUrl: string | null;
     hasDynamicContent: boolean;

@@ -1,3 +1,4 @@
+import { prayerSearchText } from '~~/shared/prayer/search';
 import { prayerDate, getFirstContentImageUrl, parseContentBlocks, renderContentBlocks } from '~~/shared/prayer';
 
 interface PrayerListRow {
@@ -18,6 +19,7 @@ interface PrayerListRow {
 
 interface PrayerDayRow {
     prayer_id: string;
+    title: string | null;
     day_number: number;
     variant_name: string | null;
     body: string;
@@ -72,7 +74,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const days = await db.sql`
-        SELECT pd.prayer_id, pd.day_number, pd.variant_name, pd.body, pd.image_url, pd.thumbnail_image_url, pd.content_mode
+        SELECT pd.prayer_id, pd.day_number, pd.variant_name, pd.title, pd.body, pd.image_url, pd.thumbnail_image_url, pd.content_mode
         FROM prayer_days pd
         JOIN prayers p
             ON p.id = pd.prayer_id
@@ -129,6 +131,7 @@ export default defineEventHandler(async (event) => {
 
         return {
             ...prayerSummary,
+            searchText: prayerSearchText(prayer.body, composedBlocks, prayerDays),
             isDraft: Boolean(prayer.isDraft),
             isOwner: prayer.user_id === userId,
             showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,
