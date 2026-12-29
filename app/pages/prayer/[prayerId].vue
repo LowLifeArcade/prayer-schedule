@@ -980,7 +980,7 @@ async function onRestart() {
     }
 
     h1 {
-        max-width: 72rem;
+        /* max-width: 72rem; */
         font-size: 7.2rem;
         line-height: 0.96;
         font-weight: 800;
