@@ -16,6 +16,41 @@
                     maxlength="40"
                     placeholder="e.g. Marian prayers"
             /></label>
+            <fieldset>
+                <legend>Filter color</legend>
+                <div class="colors">
+                    <button
+                        type="button"
+                        aria-label="No color"
+                        :aria-pressed="!draft.color"
+                        @click="draft.color = undefined"
+                    >
+                        ∅
+                    </button>
+                    <button
+                        v-for="(color, name) in colors"
+                        :key="name"
+                        type="button"
+                        :aria-label="name"
+                        :aria-pressed="draft.color === color"
+                        :style="{ backgroundColor: color }"
+                        @click="draft.color = color"
+                    />
+                    <label
+                        class="custom-color"
+                        :class="{ selected: draft.color && !Object.values(colors).includes(draft.color) }"
+                        :style="{ '--custom-color': draft.color }"
+                    >
+                        <span aria-hidden="true">+</span>
+                        <input
+                            type="color"
+                            aria-label="Custom filter color"
+                            :value="draft.color ?? '#5379bc'"
+                            @input="draft.color = ($event.target as HTMLInputElement).value"
+                        />
+                    </label>
+                </div>
+            </fieldset>
             <p>Choose at least one condition. Prayers must match every condition and all selected tags.</p>
             <label
                 >Author<input
@@ -49,13 +84,15 @@
                     <label
                         v-for="tag in tags"
                         :key="tag"
-                        ><input
+                    >
+                        <input
                             v-model="draft.tags"
                             type="checkbox"
                             :value="tag"
                             :disabled="draft.tags.length >= 20 && !draft.tags.includes(tag)"
-                        />{{ tag }}</label
-                    >
+                        />
+                        <span>{{ tag }}</span>
+                    </label>
                     <span v-if="!tags.length">No tags in your prayers yet.</span>
                 </div>
             </fieldset>
@@ -95,8 +132,16 @@ const emit = defineEmits<{
     saved: [filter: PrayerFilter];
     removed: [id: string];
 }>();
+const colors = {
+    Rose: '#c85368',
+    Gold: '#cf902e',
+    Green: '#398368',
+    Blue: '#5379bc',
+    Violet: '#8965ba',
+};
 const draft = reactive<PrayerFilter>({
     id: props.filter?.id ?? crypto.randomUUID(),
+    color: props.filter?.color,
     name: props.filter?.name ?? '',
     author: props.filter?.author ?? '',
     century: props.filter?.century ?? null,
@@ -170,7 +215,7 @@ legend,
 button {
     font-weight: 600;
 }
-input:not([type='checkbox']),
+input:not([type]),
 select,
 .options label,
 button {
@@ -187,6 +232,46 @@ fieldset {
     padding: 0;
     min-width: 0;
 }
+.colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.9rem 0.4rem 0.4rem;
+}
+.colors button,
+.custom-color {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 50%;
+    padding: 0;
+    cursor: pointer;
+    font-size: 2rem;
+}
+.colors [aria-pressed='true'],
+.custom-color.selected,
+.custom-color:has(:focus-visible) {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+}
+.custom-color {
+    background: conic-gradient(#c85368, #cf902e, #398368, #5379bc, #8965ba, #c85368);
+    color: white;
+}
+.custom-color.selected {
+    background: var(--custom-color);
+    text-shadow: 0 0 3px black;
+}
+.custom-color input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
 .options,
 footer,
 .options label {
@@ -201,14 +286,47 @@ footer,
     overflow: auto;
 }
 .options label {
+    position: relative;
+    max-width: 100%;
+    min-height: 3.6rem;
+    padding: 0.6rem 1.2rem;
+    gap: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    font-size: 1.45rem;
+    font-weight: 500;
     cursor: pointer;
     overflow-wrap: anywhere;
 }
 .options input {
-    appearance: auto;
-    width: 1.6rem;
-    height: 1.6rem;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+.options label::before {
+    content: '#';
+    width: 1em;
     flex: none;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+.options label:has(:checked)::before {
+    content: '✓';
+    color: inherit;
+}
+.options label:has(:focus-visible) {
+    outline: 2px solid var(--color-text);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 4px var(--color-bg);
+}
+.options label:has(:disabled) {
+    opacity: 0.45;
+    cursor: default;
+}
+.options label:has(:checked),
+.options label:hover:has(:enabled) {
+    border-color: var(--color-text);
 }
 button[type='submit'],
 .options label:has(:checked) {

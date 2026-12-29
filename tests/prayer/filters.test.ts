@@ -67,3 +67,22 @@ it('rejects empty and malformed conditions and normalizes tags', () => {
         })?.tags,
     ).toEqual(['peace']);
 });
+
+it('accepts optional hex colors without changing filter conditions', () => {
+    expect(parseFilter(filter)?.color).toBeUndefined();
+    expect(
+        parseFilter({
+            ...filter,
+            color: '#aB1234',
+        })?.color,
+    ).toBe('#aB1234');
+
+    for (const color of ['red', '#123', '#12345678', null, 123]) {
+        expect(
+            parseFilter({
+                ...filter,
+                color,
+            }),
+        ).toBeNull();
+    }
+});

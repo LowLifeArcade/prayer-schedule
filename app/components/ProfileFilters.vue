@@ -13,7 +13,10 @@
                 v-for="filter in filters"
                 :key="filter.id"
             >
-                <dt>{{ filter.name }}</dt>
+                <dt>
+                    <FilterColorDot :color="filter.color" />
+                    {{ filter.name }}
+                </dt>
                 <dd>
                     {{
                         [

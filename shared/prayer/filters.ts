@@ -3,6 +3,7 @@ import { normalizeTags, validTags, type PrayerMetadata } from './discovery';
 export interface PrayerFilter {
     id: string;
     name: string;
+    color?: string;
     author: string;
     century: number | null;
     tags: string[];
@@ -13,11 +14,12 @@ export function parseFilter(input: unknown): PrayerFilter | null {
         return null;
     }
 
-    const { id, name, author, century, tags } = input as Record<string, unknown>;
+    const { id, name, color, author, century, tags } = input as Record<string, unknown>;
     if (
         typeof id !== 'string' ||
         !/^[a-f0-9-]{36}$/.test(id) ||
         typeof name !== 'string' ||
+        (color !== undefined && (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color))) ||
         !name.trim() ||
         name.length > 40 ||
         typeof author !== 'string' ||
@@ -33,6 +35,7 @@ export function parseFilter(input: unknown): PrayerFilter | null {
     return {
         id,
         name: name.trim(),
+        color,
         author: author.trim(),
         century,
         tags: normalizeTags(tags),

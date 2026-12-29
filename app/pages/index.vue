@@ -84,8 +84,14 @@
                         Previously prayed · {{ previousDate }}
                     </button>
                     <span v-for="filter in filters" :key="filter.id" class="saved-chip">
-                        <button type="button" :aria-pressed="activeFilter?.id === filter.id"
-                            @click="activeId = activeId === filter.id ? '' : filter.id">{{ filter.name }}</button>
+                        <button
+                            type="button"
+                            :aria-pressed="activeFilter?.id === filter.id"
+                            @click="activeId = activeId === filter.id ? '' : filter.id"
+                        >
+                            <FilterColorDot :color="filter.color" />
+                            {{ filter.name }}
+                        </button>
                         <button type="button" :aria-label="'Edit filter ' + filter.name" @click="editFilter(filter)">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
