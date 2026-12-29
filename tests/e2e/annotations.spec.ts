@@ -39,7 +39,8 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     });
     await page.getByLabel('Add footnote').click();
     const field = page.getByLabel('Annotation note');
-    await field.fill('A reflection');
+    const reflection = 'A reflection\n'.repeat(50) + 'Amen.';
+    await field.fill(reflection);
     await page.getByLabel('Link another reference').click();
     await text.selectText();
     await page.getByLabel('Add footnote').click();
@@ -69,6 +70,17 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     await waitForHydration(page);
     await expect(section).toHaveAttribute('aria-expanded', 'false');
     await section.click();
+    await page.getByRole('button', {
+        name: 'Edit annotations',
+    }).click();
+    await expect(field).toBeEditable();
+    await expect(edit).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', {
+        name: 'Done editing annotations',
+    }).click();
+    await expect(field).toBeHidden();
+    await expect(edit).toHaveAttribute('aria-pressed', 'false');
+    await expect(section).toHaveAttribute('aria-expanded', 'true');
     await expect(visibility).toHaveText('Public');
     await visibility.click();
     await page
@@ -91,7 +103,13 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
             exact: true,
         })
         .click();
-    await expect(page.getByRole('tooltip')).toContainText('A reflection');
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toContainText('Amen.');
+    await tooltip.hover();
+    await page.mouse.wheel(0, 500);
+    await expect.poll(() => tooltip.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
     await page.getByLabel('Remove footnote').click();
     await page.getByText('Remove this reference only').click();
     await expect(page.locator('.footnote')).toHaveCount(1);
@@ -103,7 +121,7 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     await page.locator('.footnote').click();
     await page.getByLabel('Remove footnote').click();
     await page.getByText('Keep as orphaned note').click();
-    await expect(field).toHaveValue('A reflection');
+    await expect(field).toHaveValue(reflection);
     await expect(page.getByText('Orphaned notes')).toBeVisible();
     await expect(page.locator('.annotation-notes small').first()).toHaveText('Saved');
     await loginBrowser(context, 'member');

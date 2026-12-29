@@ -47,6 +47,7 @@ const status = ref('');
 const failed = ref(false);
 const tooltip = ref<Reference>();
 const placement = ref('');
+let hideTimer: ReturnType<typeof setTimeout>;
 const passages = computed(() => {
     const texts = new Map<string, string>();
     if (!props.blocks?.length) {
@@ -246,7 +247,11 @@ function markerEvent(event: Event) {
     }
 
     const rect = target.getBoundingClientRect();
-    placement.value = `left:${Math.max(12, Math.min(innerWidth - 312, rect.left - 100))}px;top:${Math.max(8, Math.min(innerHeight - 160, rect.bottom + 6))}px`;
+    cancelHide();
+    const above = rect.top;
+    const below = innerHeight - rect.bottom;
+    const offset = below >= above ? `top:${rect.bottom + 6}px` : `bottom:${innerHeight - rect.top + 6}px`;
+    placement.value = `--anchor:${rect.left}px;max-height:${Math.max(above, below) - 18}px;${offset}`;
     tooltip.value = item;
     if (event.type === 'click') {
         active.value = item;
@@ -254,13 +259,23 @@ function markerEvent(event: Event) {
     }
 }
 
+function cancelHide() {
+    clearTimeout(hideTimer);
+}
+
+function scheduleHide() {
+    cancelHide();
+    hideTimer = setTimeout(hide, 250);
+}
+
 function hide() {
+    cancelHide();
     tooltip.value = undefined;
 }
 
 function leave(event: Event) {
     if (event.target instanceof HTMLElement && event.target.matches('.footnote')) {
-        hide();
+        scheduleHide();
     }
 }
 
@@ -276,6 +291,7 @@ onMounted(() => {
     window.addEventListener('pagehide', save);
 });
 onBeforeUnmount(() => {
+    cancelHide();
     clearTimeout(timer);
     save();
     document.removeEventListener('selectionchange', capture);
@@ -457,17 +473,7 @@ function jump(item: Reference) {
                 :aria-pressed="editing"
                 @click="toggle"
             >
-                <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    aria-hidden="true"
-                >
-                    <path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M4 22h16" />
-                </svg>
+                <AnnotationPen />
             </button>
         </div>
         <small
@@ -500,7 +506,13 @@ function jump(item: Reference) {
         v-if="tooltip"
         role="tooltip"
         class="annotation-tip"
+        :key="tooltip.number"
         :style="placement"
+        @mouseenter="cancelHide"
+        @mouseleave="scheduleHide"
+        @focus="cancelHide"
+        @blur="hide"
+        @click.stop
     >
         {{ tooltip.number }}. {{ tooltip.note.body || 'Empty note' }}
     </div>
@@ -526,6 +538,15 @@ function jump(item: Reference) {
                 >
                     <path d="m3 6 5 5 5-5" />
                 </svg>
+            </button>
+            <button
+                v-if="open"
+                type="button"
+                :aria-pressed="editing"
+                :aria-label="editing ? 'Done editing annotations' : 'Edit annotations'"
+                @click="toggle"
+            >
+                <AnnotationPen />
             </button>
             <small role="status">{{ status }}</small>
             <button
@@ -930,8 +951,11 @@ function jump(item: Reference) {
 .annotation-tip {
     position: fixed;
     z-index: 100;
-    width: min(30rem, 90vw);
-    max-height: 15rem;
+    --tip-width: min(38rem, 100vw - 24px);
+    box-sizing: border-box;
+    width: var(--tip-width);
+    left: clamp(12px, var(--anchor) - 10rem, 100vw - var(--tip-width) - 12px);
+    overscroll-behavior: contain;
     overflow: auto;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -973,6 +997,10 @@ function jump(item: Reference) {
     align-items: center;
     gap: 1rem;
     flex-wrap: wrap;
+    & button[aria-pressed] {
+        display: grid;
+        place-items: center;
+    }
     & button[aria-expanded] {
         display: flex;
         align-items: center;
