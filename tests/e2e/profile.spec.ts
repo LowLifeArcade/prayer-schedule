@@ -38,6 +38,7 @@ test('edit a profile, reuse public tags and follow a creator link on mobile', as
     await expect(page).toHaveURL('/profile/' + user.uid);
     await expect(page.getByRole('heading', { name: 'Clare' })).toBeVisible();
     await expect(page.getByText('Praying in Fair Oaks.')).toBeVisible();
+    await expect(page.locator('header time')).toHaveText(/Member since [A-Z][a-z]+ \d+, \d{4}/);
     await page.goto('/prayers/public');
     await page.getByRole('link', { name: /Clare/ }).first().click();
     await expect(page).toHaveURL('/profile/' + user.uid);
@@ -62,7 +63,10 @@ test('private details stay out of anonymous responses, bylines and suggestions',
     }
 
     expect((await owner.put('/api/profile', { data })).ok()).toBeTruthy();
-    expect(await (await request.get(path)).json()).toEqual(data);
+    expect(await (await request.get(path)).json()).toEqual({
+        ...data,
+        memberSince: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
     expect((await owner.put('/api/profile', { data: { ...data, private: true } })).ok()).toBeTruthy();
     expect(await (await request.get(path)).json()).toEqual({ private: true });
     expect(await (await request.get('/api/prayers/public')).json()).toContainEqual(expect.objectContaining({

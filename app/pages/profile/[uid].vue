@@ -5,7 +5,12 @@
             <header>
                 <template v-if="!profile.private && 'name' in profile">
                     <ProfilePicture :src="profile.picture" :name="profile.name" />
-                    <h1>{{ profile.name || 'Anonymous' }}</h1>
+                    <div class="identity">
+                        <h1>{{ profile.name || 'Anonymous' }}</h1>
+                        <time :datetime="profile.memberSince">
+                            Member since {{ dateFormat.format(new Date(profile.memberSince)) }}
+                        </time>
+                    </div>
                 </template>
                 <h1 v-else>Private</h1>
                 <NuxtLink
@@ -34,6 +39,10 @@
 </template>
 
 <script setup lang="ts">
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+});
 const route = useRoute();
 const { user } = useUserSession();
 const { data: profile, error } = await useFetch(() => `/api/profile/${encodeURIComponent(String(route.params.uid))}` as const);
@@ -65,9 +74,20 @@ header .portrait {
     font-size: 3rem;
 }
 
-h1 {
+.identity, header > h1 {
     flex: 1;
     min-width: 0;
+}
+
+time {
+    display: block;
+    margin-top: 0.4rem;
+    color: var(--color-text-muted);
+    font-size: 1.4rem;
+    line-height: 1.3;
+}
+
+h1 {
     font: 700 clamp(2.8rem, 4vw, 3.8rem)/1.1 Georgia, serif;
     overflow-wrap: anywhere;
 }
