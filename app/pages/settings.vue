@@ -39,6 +39,8 @@
 </template>
 
 <script setup lang="ts">
+
+const interactionFetch = useInteractionFetch();
 const { loggedIn, user } = useUserSession();
 const { data, error } = await useFetch('/api/settings', {
     key: 'settings-' + user.value?.uid,
@@ -56,12 +58,12 @@ async function update(nightlyReset?: boolean) {
     message.value = '';
     try {
         if (nightlyReset === undefined) {
-            await $fetch('/api/settings', {
+            await interactionFetch('/api/settings', {
                 method: 'DELETE',
             });
             message.value = 'All prayers marked not prayed.';
         } else {
-            await $fetch('/api/settings', {
+            await interactionFetch('/api/settings', {
                 method: 'PUT',
                 body: {
                     nightlyReset,

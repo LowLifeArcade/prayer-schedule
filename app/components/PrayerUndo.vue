@@ -19,6 +19,8 @@
 <script setup lang="ts">
 import { prayerDate } from '~~/shared/prayer';
 
+const interactionFetch = useInteractionFetch();
+
 const completion = usePrayerUndo();
 const { user } = useUserSession();
 const router = useRouter();
@@ -50,7 +52,7 @@ async function undo() {
 
     saving.value = true;
     try {
-        await $fetch(`/api/prayer/${item.prayerId}/progress`, {
+        await interactionFetch(`/api/prayer/${item.prayerId}/progress`, {
             method: 'post',
             body: {
                 dayNumber: 1,

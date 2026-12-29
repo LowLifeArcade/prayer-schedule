@@ -293,6 +293,8 @@
 <script setup>
 import { centuryLabel, formatPrayerTitle, prayerDate, variantLabel } from '~~/shared/prayer';
 
+const interactionFetch = useInteractionFetch();
+
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext
 const dailyProgressEnabled = useFeatureFlag('dailyProgress');
@@ -304,6 +306,7 @@ const { readerPrayers, neighbors, loadingList, refreshList, move, onTouchStart, 
 const requestedDayNumber = computed(() => route.query.day || null);
 const { activePrayerTransitionId, getCachedPrayerDetail, setCachedPrayerDetail, toPrayerTransitionName } = usePrayerDetailCache();
 const { data, pending, refresh } = useFetch(`/api/prayer/${prayerId}`, {
+    $fetch: import.meta.client ? interactionFetch : undefined,
     query: computed(() => ({ day: route.query.day })),
     default: () => getCachedPrayerDetail(prayerId, requestedDayNumber.value) || null,
     transform: (value) => {
@@ -669,7 +672,7 @@ async function onDone() {
     completion.value = null;
 
     try {
-        await $fetch(`/api/prayer/${prayerId}/progress`, {
+        await interactionFetch(`/api/prayer/${prayerId}/progress`, {
             method: 'post',
             body: {
                 dayNumber: selectedDayNumber.value,
@@ -705,7 +708,7 @@ async function onDone() {
 async function onRestart() {
     showRestartConfirm.value = false;
 
-    await $fetch(`/api/prayer/${prayerId}/progress`, {
+    await interactionFetch(`/api/prayer/${prayerId}/progress`, {
         method: 'post',
         body: {
             reset: true,

@@ -167,11 +167,14 @@ import { nextTick } from 'vue';
 import { centuryLabel, formatPrayerTitle, prayerCategories } from '~~/shared/prayer';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
+const interactionFetch = useInteractionFetch();
+
 const { creatorId } = defineProps<{ creatorId?: string }>();
 const route = useRoute();
 const router = useRouter();
 const { loggedIn } = useUserSession();
 const { data, refresh, error } = await useFetch<PublicPrayerSummary[]>('/api/prayers/public', {
+    $fetch: import.meta.client ? interactionFetch : undefined,
     query: creatorId ? {
         creatorId,
     } : {},
@@ -275,7 +278,7 @@ watch(
         previewPending.value = true;
 
         try {
-            selectedPrayerDetail.value = await $fetch<PrayerPreviewDetail>(`/api/prayer/${prayerId}`, {
+            selectedPrayerDetail.value = await interactionFetch<PrayerPreviewDetail>(`/api/prayer/${prayerId}`, {
                 query: dayNumber ? {
                     day: dayNumber,
                 } : {},
@@ -373,7 +376,7 @@ async function markPrayed(prayer: PublicPrayerSummary) {
     markingPrayer.value = true;
     actionError.value = '';
     try {
-        await $fetch('/api/prayer/' + prayer.id + '/progress', {
+        await interactionFetch('/api/prayer/' + prayer.id + '/progress', {
             method: 'POST',
             body: {
                 dayNumber: selectedPrayerDetail.value.selectedDayNumber,
@@ -406,11 +409,11 @@ async function onTogglePrayer(prayer: PublicPrayerSummary) {
     try {
         if (prayer.isAdded) {
             if (prayer.isOwner) {
-                await $fetch(`/api/prayer/${prayer.id}/remove`, {
+                await interactionFetch(`/api/prayer/${prayer.id}/remove`, {
                     method: 'delete',
                 });
             } else {
-                await $fetch('/api/prayer', {
+                await interactionFetch('/api/prayer', {
                     method: 'delete',
                     query: {
                         id: prayer.id,
@@ -418,7 +421,7 @@ async function onTogglePrayer(prayer: PublicPrayerSummary) {
                 });
             }
         } else {
-            await $fetch(`/api/prayer/${prayer.id}/add`, {
+            await interactionFetch(`/api/prayer/${prayer.id}/add`, {
                 method: 'post',
                 body: {
                     listName: 'default',

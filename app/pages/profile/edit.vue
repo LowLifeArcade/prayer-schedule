@@ -54,6 +54,8 @@ import { bioLength, tagLength, tagLimit } from '~~/shared/profile';
 
 import { canonicalTag, catalog, featuredTags, normalizeTag, searchKey, tagGroups, uniqueTags } from '~~/shared/profile-tags';
 
+const interactionFetch = useInteractionFetch();
+
 useSeoMeta({ title: 'Edit profile | Prayer Schedule' });
 const { user } = useUserSession();
 const { data: form, error } = await useFetch('/api/profile', { deep: true, immediate: Boolean(user.value) });
@@ -120,7 +122,7 @@ async function save() {
     saving.value = true;
     message.value = '';
     try {
-        await $fetch('/api/profile', { method: 'PUT', body: form.value });
+        await interactionFetch('/api/profile', { method: 'PUT', body: form.value });
         await navigateTo(`/profile/${user.value.uid}`);
     } catch {
         message.value = 'Couldn’t save your profile. Check your details and try again.';

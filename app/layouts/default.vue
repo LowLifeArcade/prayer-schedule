@@ -1,5 +1,6 @@
 <template>
     <div class="v-base-layout">
+        <InteractionBar />
         <slot />
         <PrayerUndo />
     </div>

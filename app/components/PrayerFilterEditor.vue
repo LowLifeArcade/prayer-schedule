@@ -126,6 +126,8 @@
 import { centuryLabel, normalizeTags, type PrayerSummary } from '~~/shared/prayer';
 import { matchesFilter, parseFilter, type PrayerFilter } from '~~/shared/prayer/filters';
 
+const interactionFetch = useInteractionFetch();
+
 const props = defineProps<{ filter: PrayerFilter | null; prayers: PrayerSummary[] }>();
 const emit = defineEmits<{
     close: [];
@@ -176,7 +178,7 @@ async function submit(remove: boolean) {
     failed.value = false;
     try {
         if (remove) {
-            await $fetch('/api/filters', {
+            await interactionFetch('/api/filters', {
                 method: 'DELETE',
                 query: {
                     id: draft.id,
@@ -184,7 +186,7 @@ async function submit(remove: boolean) {
             });
             emit('removed', draft.id);
         } else {
-            const saved = await $fetch('/api/filters', {
+            const saved = await interactionFetch('/api/filters', {
                 method: 'PUT',
                 body: draft,
             });

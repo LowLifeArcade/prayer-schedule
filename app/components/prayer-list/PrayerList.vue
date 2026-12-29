@@ -260,6 +260,8 @@
 import { VueDraggable } from 'vue-draggable-plus';
 import { variantLabel, type PrayerSummary } from '~~/shared/prayer';
 
+const interactionFetch = useInteractionFetch();
+
 const tagPrayer = ref<PrayerSummary | null>(null);
 const personalTags = ref<string[]>([]);
 const tagError = ref(false);
@@ -280,7 +282,7 @@ async function saveTags(tags: string[] | null) {
 
     savingTags.value = true;
     try {
-        await $fetch('/api/prayer/' + item.id + '/tags', {
+        await interactionFetch('/api/prayer/' + item.id + '/tags', {
             method: 'PUT',
             body: {
                 tags,

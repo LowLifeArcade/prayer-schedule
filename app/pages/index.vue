@@ -184,6 +184,8 @@ import type { PrayerSummary } from '~~/shared/prayer';
 
 import { matchesFilter, type PrayerFilter } from '~~/shared/prayer/filters';
 
+const interactionFetch = useInteractionFetch();
+
 const { loggedIn, user } = useUserSession();
 const { data: filters, error: filterError, refresh: retryFilters } = await usePrayerFilters();
 const activeId = useState('active-prayer-filter', () => '');
@@ -224,7 +226,9 @@ const router = useRouter();
 const { ocrStatus, clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePrayerImageTools();
 const { activePrayerTransitionId, prefetchPrayerDetail, prefetchPrayerDetails, toPrayerTransitionName } = usePrayerDetailCache();
 
-const { data: prayers, pending, refresh, execute } = await useFetch<PrayerSummary[]>('/api/prayers');
+const { data: prayers, pending, refresh, execute } = await useFetch<PrayerSummary[]>('/api/prayers', {
+    $fetch: import.meta.client ? interactionFetch : undefined,
+});
 usePrayerReset(function refreshAfterReset() {
     if (loggedIn.value) {
         void refresh();
@@ -317,7 +321,7 @@ async function onMoved(e: { data?: { id?: string }; newIndex?: number }) {
 
     prayersArr[prayeridx]!.pos = newPos;
 
-    await $fetch('/api/prayers', {
+    await interactionFetch('/api/prayers', {
         method: 'post',
         body: {
             id: movedPrayerId,
@@ -419,7 +423,7 @@ function getProgressMenuLabel(item: PrayerSummary) {
 }
 
 async function setPrayerCurrentDayProgress(item: PrayerSummary, isComplete: boolean) {
-    await $fetch(`/api/prayer/${item.id}/progress`, {
+    await interactionFetch(`/api/prayer/${item.id}/progress`, {
         method: 'post',
         body: {
             dayNumber: item.prayedDayNumber || item.currentDayNumber || 1,
@@ -463,7 +467,7 @@ async function confirmRestartPrayer() {
         return;
     }
 
-    await $fetch(`/api/prayer/${item.id}/progress`, {
+    await interactionFetch(`/api/prayer/${item.id}/progress`, {
         method: 'post',
         body: {
             reset: true,
@@ -493,7 +497,7 @@ async function onAddPrayer(isDraft = false) {
     createErrorMessage.value = '';
     try {
         const payload = { ...buildPrayerPayload(), isDraft };
-        await $fetch('/api/prayer', {
+        await interactionFetch('/api/prayer', {
             method: 'post',
             body: payload,
         });
@@ -519,7 +523,7 @@ function confirmCancelCreate() {
 
 async function onDelete(id: string) {
     try {
-        await $fetch('/api/prayer', {
+        await interactionFetch('/api/prayer', {
             method: 'delete',
             query: {
                 id,

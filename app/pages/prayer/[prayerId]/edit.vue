@@ -25,6 +25,8 @@
 </template>
 
 <script setup>
+
+const interactionFetch = useInteractionFetch();
 definePageMeta({
     middleware: 'auth',
 });
@@ -65,7 +67,7 @@ async function onSave(isDraft = false) {
     errorMessage.value = '';
 
     try {
-        await $fetch(`/api/prayer/${prayerId}`, {
+        await interactionFetch(`/api/prayer/${prayerId}`, {
             method: 'put',
             body: { ...buildPrayerPayload(), isDraft },
         });
