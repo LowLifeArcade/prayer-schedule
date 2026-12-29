@@ -3,7 +3,7 @@ const { theme, setTheme } = useTheme();
 </script>
 
 <template>
-    <div class="theme-toggle" role="group" aria-label="Color theme">
+    <div class="theme-toggle pannel" role="group" aria-label="Color theme">
         <button type="button" :aria-pressed="theme === 'light'" @click="setTheme('light')">
             <svg aria-hidden="true" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="4" />
