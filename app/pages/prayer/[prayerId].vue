@@ -243,6 +243,8 @@
                         @click="detailsDialog.close()"
                     >×</button>
                 </header>
+                <p>Prayer author · {{ data.author || creatorName }} <span v-if="data.century">· {{ centuryLabel(data.century) }}</span></p>
+                <a v-if="data.attribution" :href="data.attribution" target="_blank" rel="noopener noreferrer">Prayer source ↗</a>
                 <div class="prayer-byline">
                     <span class="creator-icon" aria-hidden="true">{{ creatorInitials }}</span>
                     <NuxtLink :to="`/profile/${data.creatorId}`">By <strong>{{ creatorName }}</strong></NuxtLink>
@@ -289,7 +291,7 @@
 </template>
 
 <script setup>
-import { formatPrayerTitle, prayerDate, variantLabel } from '~~/shared/prayer';
+import { centuryLabel, formatPrayerTitle, prayerDate, variantLabel } from '~~/shared/prayer';
 
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext

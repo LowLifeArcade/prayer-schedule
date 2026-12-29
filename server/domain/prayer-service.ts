@@ -1,4 +1,4 @@
-import { descriptionLimit, normalizePrayerWritePayload, prayerCategories } from '../../shared/prayer';
+import { validTags, descriptionLimit, normalizePrayerWritePayload, prayerCategories } from '../../shared/prayer';
 import type { NormalizedPrayerWritePayload, PrayerWritePayload } from '../../shared/prayer';
 
 export interface PrayerWriteRecord extends NormalizedPrayerWritePayload {
@@ -42,6 +42,27 @@ export class PrayerService {
 
         if (input.category && !prayerCategories.some((category) => category === input.category)) {
             throw new PrayerValidationError('Unknown prayer category');
+        }
+
+        if ([input.showPreview, input.showDescription].some(value => value !== undefined && typeof value !== 'boolean')) {
+            throw new PrayerValidationError('Invalid preview options');
+        }
+
+        if (input.tags !== undefined && !validTags(input.tags)) {
+            throw new PrayerValidationError('Use up to 20 tags of 40 characters each');
+        }
+
+        if (input.century != null && (!Number.isInteger(input.century) || input.century < 1 || input.century > 21)) {
+            throw new PrayerValidationError('Invalid century');
+        }
+
+        if (input.author != null && (typeof input.author !== 'string' || input.author.length > 160)) {
+            throw new PrayerValidationError('Invalid author');
+        }
+
+        if (input.attribution && (typeof input.attribution !== 'string' || input.attribution.length > 2048 ||
+            !/^https?:\/\//i.test(input.attribution.trim()) || !URL.canParse(input.attribution))) {
+            throw new PrayerValidationError('Use a valid HTTP or HTTPS attribution link');
         }
 
         const payload = normalizePrayerWritePayload(input);

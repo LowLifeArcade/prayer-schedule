@@ -6,9 +6,10 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
     async create(prayer: PrayerWriteRecord) {
         const statements = [
             this.d1
-                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview, description, category, show_preview, has_variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                .prepare('INSERT INTO prayers (id, title, user_id, visibility, draft_visibility, show_title_in_thumbnail, preview, description, category, show_preview, has_variants, author, century, attribution, tags, show_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 .bind(prayer.id, prayer.title, prayer.userId, prayer.visibility, prayer.draftVisibility, prayer.showTitleInThumbnail ? 1 : 0,
-                    prayer.preview, prayer.description, prayer.category, Number(prayer.showPreview), Number(prayer.hasVariants)),
+                    prayer.preview, prayer.description, prayer.category, Number(prayer.showPreview), Number(prayer.hasVariants),
+                    prayer.author, prayer.century, prayer.attribution, JSON.stringify(prayer.tags), Number(prayer.showDescription)),
             this.d1.prepare('INSERT INTO prayer_bodies (prayer_id, body) VALUES (?, ?)').bind(prayer.id, prayer.serializedBody),
             this.d1
                 .prepare(`
@@ -40,7 +41,8 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
             this.d1
                 .prepare(`UPDATE prayers
                     SET title = ?, preview = ?, updated_at = unixepoch(), visibility = ?, draft_visibility = ?, show_title_in_thumbnail = ?,
-                        description = ?, category = ?, show_preview = ?, has_variants = ?
+                        description = ?, category = ?, show_preview = ?, has_variants = ?,
+                        author = ?, century = ?, attribution = ?, tags = ?, show_description = ?
                     WHERE id = ? AND user_id = ? AND deleted_at IS NULL`)
                 .bind(
                     prayer.title,
@@ -52,6 +54,11 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
                     prayer.category,
                     Number(prayer.showPreview),
                     Number(prayer.hasVariants),
+                    prayer.author,
+                    prayer.century,
+                    prayer.attribution,
+                    JSON.stringify(prayer.tags),
+                    Number(prayer.showDescription),
                     prayer.id,
                     prayer.userId,
                 ),

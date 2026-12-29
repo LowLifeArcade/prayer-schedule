@@ -147,7 +147,8 @@ export interface PrayerListDay {
     isComplete: boolean;
 }
 
-export interface PrayerSummary {
+export interface PrayerSummary extends Partial<PrayerMetadata> {
+    previousDate?: string | null;
     prayedDayNumber: number | null;
     prayedAt: number | null;
     prayerCount: number;
@@ -177,6 +178,7 @@ export interface PublicPrayerSummary extends PrayerMetadata {
     title: string;
     showTitleInThumbnail: boolean;
     preview: string;
+    isPrayed: boolean;
     creatorId: string;
     creatorName: string | null;
     hasVariants?: boolean;

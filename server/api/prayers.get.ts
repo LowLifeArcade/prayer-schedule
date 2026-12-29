@@ -12,6 +12,11 @@ interface PrayerListRow {
     prayedAt: number | null;
     prayerCount: number;
     show_title_in_thumbnail: number;
+    tags: string;
+    description: string;
+    author: string;
+    showPreview: number;
+    showDescription: number;
     preview: string;
     body: string;
     pos: number;
@@ -42,9 +47,15 @@ export default defineEventHandler(async (event) => {
 
     const db = useDatabase();
 
-    // use KV to cache
+    const today = prayerDate(new Date());
+    setHeader(event, 'Cache-Control', 'private, no-store');
     const prayers = await db.sql`
         SELECT
+            p.description, p.category, p.century, p.attribution,
+            coalesce(nullif(p.author, ''), CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name, '') END) AS author,
+            coalesce(pp.personal_tags, p.tags) AS tags,
+            p.show_preview AS showPreview, p.show_description AS showDescription,
+            previous.prayer_date AS previousDate,
             mark.day_number AS prayedDayNumber,
             mark.prayed_at AS prayedAt,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
@@ -55,8 +66,15 @@ export default defineEventHandler(async (event) => {
         JOIN prayer_positions pp
             ON pp.prayer_id = p.id
             AND pp.user_id = ${session.user.uid}
+        LEFT JOIN users u ON u.uid = p.user_id
+        LEFT JOIN prayer_daily_marks previous ON previous.user_id = pp.user_id AND previous.prayer_id = p.id
+            AND previous.prayer_date = (SELECT max(history.prayer_date) FROM prayer_daily_marks history
+                JOIN prayers saved ON saved.id = history.prayer_id AND saved.deleted_at IS NULL
+                WHERE history.user_id = ${session.user.uid} AND history.prayer_date < ${today}
+                    AND EXISTS (SELECT 1 FROM prayer_positions position
+                        WHERE position.user_id = history.user_id AND position.prayer_id = history.prayer_id))
         LEFT JOIN prayer_daily_marks mark
-            ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date = ${prayerDate(new Date())}
+            ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date = ${today}
         WHERE p.deleted_at IS NULL
             AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id)
     `;
@@ -127,11 +145,15 @@ export default defineEventHandler(async (event) => {
             ? renderContentBlocks(composedBlocks, currentDay?.day_number || 1).substring(0, 200)
             : null;
         const dayPreview = currentDay?.content_mode === 'static' ? currentDay.body?.substring(0, 200) : null;
+        const tags = JSON.parse(prayer.tags) as string[];
         const { body: _body, ...prayerSummary } = prayer;
 
         return {
             ...prayerSummary,
-            searchText: prayerSearchText(prayer.body, composedBlocks, prayerDays),
+            tags,
+            showPreview: Boolean(prayer.showPreview),
+            showDescription: Boolean(prayer.showDescription),
+            searchText: [prayer.author, prayer.description, ...tags, prayerSearchText(prayer.body, composedBlocks, prayerDays)].join('\n'),
             isDraft: Boolean(prayer.isDraft),
             isOwner: prayer.user_id === userId,
             showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,

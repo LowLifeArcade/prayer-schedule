@@ -1,11 +1,47 @@
 <template>
     <fieldset class="listing">
-        <legend>Public listing</legend>
+        <legend>Prayer details</legend>
+        <label class="category"
+            >Prayer author
+            <input
+                v-model="prayer.author"
+                maxlength="160"
+                placeholder="Defaults to your profile name"
+            />
+        </label>
+        <label class="category"
+            >Century
+            <select v-model="prayer.century">
+                <option :value="null">Unknown</option>
+                <option
+                    v-for="value in 21"
+                    :key="value"
+                    :value="value"
+                >
+                    {{ centuryLabel(value) }}
+                </option>
+            </select>
+        </label>
+        <label class="category"
+            >Attribution link
+            <input
+                v-model.trim="prayer.attribution"
+                type="url"
+                maxlength="2048"
+                placeholder="https://"
+            />
+        </label>
+        <PrayerTagsInput v-model="prayer.tags" />
         <label class="category">
             Category
             <select v-model="prayer.category">
                 <option value="">No category</option>
-                <option v-for="category in prayerCategories" :key="category">{{ category }}</option>
+                <option
+                    v-for="category in prayerCategories"
+                    :key="category"
+                >
+                    {{ category }}
+                </option>
             </select>
         </label>
         <div class="description">
@@ -20,13 +56,19 @@
                 aria-describedby="description-count"
             />
         </div>
-        <PrayerEditorToggle v-model="prayer.showPreview" label="Show prayer preview" />
-        <p>Include a prayer excerpt alongside the description. Without a description, the excerpt appears automatically.</p>
+        <PrayerEditorToggle
+            v-model="prayer.showPreview"
+            label="Show prayer preview"
+        />
+        <PrayerEditorToggle
+            v-model="prayer.showDescription"
+            label="Show description in lists"
+        />
     </fieldset>
 </template>
 
 <script setup lang="ts">
-import { descriptionLimit, prayerCategories, type PrayerEditorState } from '~~/shared/prayer';
+import { centuryLabel, descriptionLimit, prayerCategories, type PrayerEditorState } from '~~/shared/prayer';
 
 defineProps<{ prayer: PrayerEditorState }>();
 </script>
@@ -42,11 +84,24 @@ defineProps<{ prayer: PrayerEditorState }>();
     corner-shape: var(--surface-corner);
     font-size: 1.65rem;
 }
-legend, label { font-weight: 700; }
-legend { padding-inline: 0.6rem; }
-.category, .description { display: grid; gap: 0.8rem; }
-.description { grid-template-columns: 1fr auto; }
-.listing textarea, select {
+legend,
+label {
+    font-weight: 700;
+}
+legend {
+    padding-inline: 0.6rem;
+}
+.category,
+.description {
+    display: grid;
+    gap: 0.8rem;
+}
+.description {
+    grid-template-columns: 1fr auto;
+}
+.listing input,
+.listing textarea,
+select {
     grid-column: 1 / -1;
     min-height: 4.6rem;
     width: 100%;
@@ -58,5 +113,10 @@ legend { padding-inline: 0.6rem; }
     font-weight: 400;
     resize: vertical;
 }
-small, p { color: var(--color-text-muted); font-size: 1.5rem; line-height: 1.5; }
+small,
+p {
+    color: var(--color-text-muted);
+    font-size: 1.5rem;
+    line-height: 1.5;
+}
 </style>

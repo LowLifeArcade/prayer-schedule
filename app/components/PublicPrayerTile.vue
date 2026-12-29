@@ -17,11 +17,12 @@
                     <span v-if="prayer.totalDays > 1"> · {{ prayer.totalDays }} {{ prayer.hasVariants ? 'variants' : 'days' }}</span>
                 </span>
                 <strong>{{ prayer.title }}</strong>
-                <span v-if="prayer.description" class="summary">{{ prayer.description }}</span>
-                <span v-if="excerpt" class="excerpt" :class="{ extra: prayer.description }">{{ excerpt }}</span>
+                <span v-if="prayer.showDescription && prayer.description" class="summary">{{ prayer.description }}</span>
+                <span v-if="excerpt" class="excerpt" :class="{ extra: prayer.showDescription && prayer.description }">{{ excerpt }}</span>
                 <span v-if="prayer.isAdded" class="saved">✓ <span>In my prayers</span></span>
             </span>
         </button>
+        <PrayerTags class="public-tags" :tags="prayer.tags" />
         <footer>
             <NuxtLink class="author" :to="`/profile/${prayer.creatorId}`">
                 <span class="avatar">
@@ -31,14 +32,14 @@
                 </span>
                 <span class="name">{{ author }}</span>
             </NuxtLink>
-            <span class="prayer-count" role="img" :aria-label="countLabel" :title="countLabel">
+            <span class="prayer-count" :class="{ prayed: prayer.isPrayed }" role="img" :aria-label="countLabel" :title="countLabel">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m2 18 4-5 3.5-10a1.3 1.3 0 0 1 2.5.5V15l-5 6zM12 9q-2-1-2.5 1L8 14m-3 1 4 3" />
                     <path transform="translate(24 0) scale(-1 1)" d="m2 18 4-5 3.5-10a1.3 1.3 0 0 1 2.5.5V15l-5 6zM12 9q-2-1-2.5 1L8 14m-3 1 4 3" />
                 </svg>
-                {{ prayer.prayerCount }}
+                <span v-if="prayer.isPrayed" aria-hidden="true">✓</span>{{ prayer.prayerCount }}
             </span>
-            <button type="button" :aria-label="`${listLabel} · ${prayer.listCount} other lists`"
+            <button type="button" :aria-label="`${listLabel} · ${prayer.listCount} lists`"
                 :title="listLabel" :aria-pressed="prayer.isAdded" :disabled="updating" @click="emit('toggle')">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M3 5h17M3 11h10M3 17h6M17 12v10m-5-5h10" />
@@ -63,7 +64,7 @@ const failedCover = ref<string | null>(null);
 const hasCover = computed(() => prayer.imageUrl && prayer.imageUrl !== failedCover.value);
 const author = computed(() => prayer.creatorName || 'Prayer List');
 const excerpt = computed(() => tileExcerpt(prayer));
-const countLabel = computed(() => `Prayed ${prayer.prayerCount} ${prayer.prayerCount === 1 ? 'time' : 'times'}`);
+const countLabel = computed(() => `Prayed ${prayer.prayerCount} ${prayer.prayerCount === 1 ? 'time' : 'times'}${prayer.isPrayed ? ' · Prayed today' : ''}`);
 const listLabel = computed(function getListLabel() {
     if (!loggedIn) {
         return 'Sign in to add';
@@ -180,7 +181,9 @@ footer button, .prayer-count {
     min-width: 44px;
     font-variant-numeric: tabular-nums;
 }
-footer button:hover, footer button[aria-pressed="true"] { color: var(--ink); }
+.public-tags { margin-inline: 2.8rem; }
+footer button[aria-pressed="true"] { color: var(--ink); }
+.prayer-count.prayed { color: var(--ink); }
 svg { width: 2.6rem; height: 2.6rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 @media (width >= 1024px) {
     .wide { grid-column: span 2; }

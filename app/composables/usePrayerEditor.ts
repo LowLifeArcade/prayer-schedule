@@ -43,7 +43,12 @@ export function createPrayerEditorState(): PrayerEditorState {
         isPublic: false,
         description: '',
         category: '',
-        showPreview: false,
+        author: '',
+        century: null,
+        attribution: '',
+        tags: [],
+        showDescription: true,
+        showPreview: true,
         showTitleInThumbnail: true,
         hasVariants: false,
         isMultiDay: false,
@@ -112,6 +117,11 @@ export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
         title: prayer.title,
         description: prayer.description,
         category: prayer.category,
+        author: prayer.author,
+        century: prayer.century,
+        attribution: prayer.attribution,
+        tags: prayer.tags,
+        showDescription: prayer.showDescription,
         showPreview: prayer.showPreview,
         visibility: prayer.isPublic ? ('public' as const) : ('private' as const),
         showTitleInThumbnail: prayer.showTitleInThumbnail,
@@ -158,6 +168,11 @@ export function usePrayerEditor() {
         prayer.title = value.title || '';
         prayer.description = value.description || '';
         prayer.category = value.category || '';
+        prayer.author = value.author || '';
+        prayer.century = value.century ?? null;
+        prayer.attribution = value.attribution || '';
+        prayer.tags = [...(value.tags || [])];
+        prayer.showDescription = value.showDescription !== false;
         prayer.showPreview = Boolean(value.showPreview);
         prayer.isPublic = value.visibility === 'public';
         prayer.showTitleInThumbnail = value.showTitleInThumbnail !== false;

@@ -13,10 +13,11 @@ export async function recordProgress(
     const available = await db.prepare(`
         SELECT p.id FROM prayers p
         WHERE p.id = ?1 AND p.deleted_at IS NULL AND p.draft_visibility IS NULL
-            AND EXISTS (SELECT 1 FROM prayer_positions WHERE prayer_id = p.id AND user_id = ?2)
+            AND ((p.visibility = 'public' AND ?5) OR
+                EXISTS (SELECT 1 FROM prayer_positions WHERE prayer_id = p.id AND user_id = ?2))
             AND (?3 OR EXISTS (SELECT 1 FROM prayer_days WHERE prayer_id = p.id AND day_number = ?4)
                 OR (?4 = 1 AND NOT EXISTS (SELECT 1 FROM prayer_days WHERE prayer_id = p.id)))
-    `).bind(prayerId, userId, Number(reset), dayNumber).first();
+    `).bind(prayerId, userId, Number(reset), dayNumber, Number(complete && !reset)).first();
     if (!available) {
         return false;
     }

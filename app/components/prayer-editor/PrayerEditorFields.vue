@@ -12,7 +12,7 @@
                 name="title"
             />
         </label>
-        <PrayerEditorListing v-if="prayer.isPublic" :prayer="prayer" />
+        <PrayerEditorListing :prayer="prayer" />
         <div
             v-if="!prayer.isMultiDay && !prayer.hasVariants"
             class="content-builder"

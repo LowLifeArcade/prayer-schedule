@@ -6,7 +6,7 @@
         v-model="displayedPrayers"
         class="prayers"
         draggable=".prayer-item"
-        :disabled="Boolean(searchQuery.trim())"
+        :disabled="previousOnly || Boolean(searchQuery.trim())"
         :delay="250"
         :delay-on-touch-only="true"
         :touch-start-threshold="8"
@@ -94,6 +94,7 @@
                             @click.stop
                         >
                             <ul>
+                                <li role="menuitem" tabindex="0" @click.stop="editTags(item)" @keydown.enter.prevent.stop="editTags(item)">Edit my tags</li>
                                 <li
                                     role="menuitem"
                                     tabindex="0"
@@ -153,10 +154,11 @@
                     </span>
                 </div>
                 <div
+                    v-if="item.showPreview || (item.showDescription && item.description)"
                     class="tile-preview"
                     @click="onPrayerClick(item.id, item.currentDayNumber)"
                 >
-                    <p>{{ previewText(item) }}</p>
+                    <p>{{ [item.showDescription && item.description, item.showPreview && previewText(item)].filter(Boolean).join('\n') }}</p>
                 </div>
                 <div
                     v-if="!item.isDraft && item.totalDays > 1"
@@ -182,6 +184,7 @@
                         </button>
                     </div>
                 </div>
+                <PrayerTags :tags="item.tags" />
             </div>
         </li>
         <li
@@ -198,12 +201,70 @@
             </button>
         </li>
     </VueDraggable>
+    <SlideUpPanel :open="Boolean(tagPrayer)" :label="'My tags · ' + tagPrayer?.title" desktop-dialog @close="tagPrayer = null">
+        <PrayerTagsInput v-if="tagPrayer" v-model="personalTags" personal />
+        <p v-if="tagError" role="alert">Could not save tags. Please try again.</p>
+        <div class="tag-actions">
+            <button
+                type="button"
+                class="save-tags"
+                :disabled="savingTags"
+                @click="saveTags(personalTags)"
+            >
+                Save tags
+            </button>
+            <button
+                type="button"
+                :disabled="savingTags"
+                @click="saveTags(null)"
+            >
+                Restore creator’s tags
+            </button>
+        </div>
+    </SlideUpPanel>
 </div>
 </template>
 
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
 import { variantLabel, type PrayerSummary } from '~~/shared/prayer';
+
+const tagPrayer = ref<PrayerSummary | null>(null);
+const personalTags = ref<string[]>([]);
+const tagError = ref(false);
+const savingTags = ref(false);
+
+function editTags(item: PrayerSummary) {
+    openMenuId.value = null;
+    tagPrayer.value = item;
+    personalTags.value = [...(item.tags || [])];
+    tagError.value = false;
+}
+
+async function saveTags(tags: string[] | null) {
+    const item = tagPrayer.value;
+    if (!item || savingTags.value) {
+        return;
+    }
+
+    savingTags.value = true;
+    try {
+        await $fetch('/api/prayer/' + item.id + '/tags', {
+            method: 'PUT',
+            body: {
+                tags,
+            },
+        });
+        emit('tagsSaved');
+        if (tagPrayer.value === item) {
+            tagPrayer.value = null;
+        }
+    } catch {
+        tagError.value = true;
+    } finally {
+        savingTags.value = false;
+    }
+}
 
 function previewText(item: PrayerSummary) {
     const text = item.currentDayPreview || item.preview || '';
@@ -227,9 +288,10 @@ const { activePrayerTransitionId, actions, bookmark, searchQuery } = defineProps
     activePrayerTransitionId?: string | null;
     actions: PrayerListActions;
     bookmark?: { id: string; day: number } | null;
+    previousOnly?: boolean;
     searchQuery: string;
 }>();
-const emit = defineEmits<{ add: []; toggleBookmark: [item: PrayerSummary] }>();
+const emit = defineEmits<{ tagsSaved: []; add: []; toggleBookmark: [item: PrayerSummary] }>();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });
 const {
@@ -277,6 +339,51 @@ onBeforeUnmount(function clearReturn() {
 </script>
 
 <style scoped>
+.tag-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.2rem;
+    margin-top: 2rem;
+}
+
+.tag-actions button {
+    min-height: 44px;
+    padding: 1rem 1.8rem;
+    border: 1px solid var(--color-border-2);
+    border-radius: 1rem;
+    color: var(--color-text);
+    background: var(--color-surface);
+    font-size: 1.6rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tag-actions .save-tags {
+    background: var(--color-text);
+    color: var(--color-surface);
+    border-color: var(--color-text);
+}
+
+.tag-actions button:enabled:hover {
+    box-shadow: 0 0 0 2px var(--color-border-2);
+}
+
+.tag-actions button:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 3px;
+}
+
+.tag-actions button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+@media (width < 480px) {
+    .tag-actions button {
+        width: 100%;
+    }
+}
+
 .prayer-item[data-returning] .prayer {
     outline: 2px solid currentColor;
     outline-offset: 3px;

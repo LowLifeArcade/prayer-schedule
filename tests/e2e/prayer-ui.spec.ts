@@ -234,6 +234,7 @@ test.describe('authenticated prayer UI', () => {
         await page.locator('.dynamic-day textarea').nth(2).fill('Third day from UI');
         await page.locator('.compact-header').getByRole('button', { name: 'Create' }).click();
 
+        await expect(page.locator('.prayer-item h3')).toContainText(['UI Novena']);
         const list = await (await context.request.get('/api/prayers')).json();
         const prayer = list.find((item: { title: string }) => item.title === 'UI Novena');
         expect(prayer.totalDays).toBe(3);

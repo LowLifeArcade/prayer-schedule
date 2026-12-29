@@ -1,3 +1,4 @@
+import { normalizeTags } from './discovery';
 import { normalizeContentBlocks, renderContentBlocks, serializeContentBlocks } from './content';
 import { isRecord } from './guards';
 import type { NormalizedPrayerWritePayload, PrayerDayInput, PrayerWritePayload } from './types';
@@ -40,7 +41,12 @@ export function normalizePrayerWritePayload(input: PrayerWritePayload): Normaliz
         body,
         description: optionalText(input.description) || '',
         category: optionalText(input.category) || '',
-        showPreview: input.showPreview === true,
+        author: optionalText(input.author) || '',
+        century: input.century ?? null,
+        attribution: optionalText(input.attribution) || '',
+        tags: normalizeTags(input.tags || []),
+        showDescription: input.showDescription !== false,
+        showPreview: input.showPreview ?? !optionalText(input.description),
         hasVariants: input.hasVariants === true && days.length > 1,
         serializedBody,
         preview: previewSource.substring(0, 200),

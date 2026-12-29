@@ -57,16 +57,29 @@ test('counts a prayer once per person across days and removes only their mark on
         return (await (await api.get('/api/prayers/public')).json()).find((row: { id: string }) => row.id === item.id);
     }
 
-    expect(await summary()).toMatchObject({ listCount: 0, prayerCount: 0, totalDays: 2, isOwner: true });
+    expect(await summary()).toMatchObject({
+        listCount: 1,
+        prayerCount: 0,
+        totalDays: 2,
+        isOwner: true,
+    });
     await loginAs(api, 'member');
-    expect((await mark(1)).status()).toBe(404);
+    expect((await mark(1)).ok()).toBe(true);
+    expect(await summary()).toMatchObject({
+        isPrayed: true,
+        prayerCount: 1,
+    });
     for (const listName of ['default', 'default', 'second']) {
         expect((await api.post(path + '/add', { data: { listName } })).ok()).toBe(true);
     }
 
     expect((await mark(3)).status()).toBe(404);
     for (const day of [1, 1, 2]) expect((await mark(day)).ok()).toBe(true);
-    expect(await summary()).toMatchObject({ listCount: 1, prayerCount: 1, totalDays: 2 });
+    expect(await summary()).toMatchObject({
+        listCount: 2,
+        prayerCount: 1,
+        totalDays: 2,
+    });
     await loginAs(api);
     expect((await mark(1)).ok()).toBe(true);
     expect(await summary()).toMatchObject({ prayerCount: 2 });
@@ -74,7 +87,10 @@ test('counts a prayer once per person across days and removes only their mark on
     for (let n = 0; n < 2; n++) expect((await mark(2, false)).ok()).toBe(true);
     expect(await summary()).toMatchObject({ prayerCount: 1 });
     await api.delete('/api/prayer', { params: { id: item.id } });
-    expect(await summary()).toMatchObject({ listCount: 0, isAdded: false });
+    expect(await summary()).toMatchObject({
+        listCount: 1,
+        isAdded: false,
+    });
     await context.clearCookies();
     expect((await mark(1)).status()).toBe(401);
     expect(await summary()).toMatchObject({ prayerCount: 1, isOwner: false, isAdded: false });
@@ -117,7 +133,9 @@ test('visitors can browse, filter and preview, members can add from a tile', asy
     await expect(tile).toContainText('Test Owner');
     await expect(tile.getByRole('img', { name: 'Prayed 0 times' })).toBeVisible();
     await expect(page.locator('article').filter({ hasText: 'Prayer for the sick' })).not.toContainText('Grant us peace.');
-    await expect(page.locator('article').filter({ hasText: 'Morning prayer' })).toContainText('Grant us peace.');
+    await expect(page.locator('article').filter({
+        hasText: 'Morning prayer',
+    })).not.toContainText('Grant us peace.');
     await page.getByRole('button', { name: 'Litanies', exact: true }).click();
     await expect(page.getByText('Prayer for the sick', { exact: true })).toBeHidden();
     await page.getByRole('searchbox').fill('no-match-xyz');
@@ -130,7 +148,9 @@ test('visitors can browse, filter and preview, members can add from a tile', asy
     await page.reload();
     await waitForHydration(page);
     await tile.getByRole('button', { name: /Add to my prayers/ }).click();
-    await expect(tile.getByRole('button', { name: /Remove from prayers/ })).toHaveText('1');
+    await expect(tile.getByRole('button', {
+        name: /Remove from prayers/,
+    })).toHaveText('2');
     await page.setViewportSize({ width: 375, height: 800 });
     await expect(tile).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -154,7 +174,7 @@ test('handles a longer gallery and later-day thumbnails without exposing draft m
     await waitForHydration(page);
     await page.getByRole('searchbox').fill(group);
     await expect(page.locator('.tile')).toHaveCount(18);
-    await page.getByRole('button', { name: 'Show more prayers' }).click();
+    await page.locator('.tile').last().scrollIntoViewIfNeeded();
     await expect(page.locator('.tile')).toHaveCount(20);
     await expect(page.getByText(group + ' Draft')).toHaveCount(0);
     await page.getByRole('button', { name: 'Multi-day', exact: true }).click();
@@ -284,4 +304,151 @@ test('mobile navigation stays hidden during a reading pause until scrolling up',
     await expect(bar).toHaveCSS('opacity', '0');
     await page.evaluate(() => window.scrollTo(0, 400));
     await expect(bar).toHaveCSS('opacity', '1');
+});
+
+test('personal tags replace inherited tags only for the member', async ({ page, context }) => {
+    const api = context.request;
+    const item = await createPrayer(api, {
+        ...listing,
+        tags: ['Evening', 'Family'],
+        author: 'St. Thérèse',
+        century: 19,
+        attribution: 'https://example.org/source',
+    });
+    await loginAs(api, 'member');
+    await api.post(`/api/prayer/${item.id}/add`, {
+        data: {},
+    });
+    await page.goto('/');
+    await waitForHydration(page);
+    const card = page.locator('.prayer-item').filter({
+        hasText: listing.title,
+    });
+    await expect(card.locator('.prayer-tags')).toContainText('Family');
+    await card.locator('.ctx-menu-btn').click();
+    await page.getByText('Edit my tags').click();
+    await page.getByRole('button', {
+        name: 'Remove Family',
+    }).click();
+    await page.getByLabel('My tags', {
+        exact: true,
+    }).fill('Personal');
+    const save = page.getByRole('button', {
+        name: 'Save tags',
+    });
+    const restore = page.getByRole('button', {
+        name: 'Restore creator’s tags',
+    });
+    for (const width of [1440, 375]) {
+        await page.setViewportSize({
+            width,
+            height: 844,
+        });
+        await expect(save).toBeVisible();
+        await expect(restore).toBeVisible();
+        await expect.poll(async () => {
+            const first = await save.boundingBox();
+            const second = await restore.boundingBox();
+            if (!first || !second || first.height < 44 || second.height < 44) {
+                return false;
+            }
+
+            return width < 480
+                ? second.y > first.y + first.height
+                : second.x > first.x + first.width;
+        }).toBe(true);
+    }
+
+    await save.click();
+    await expect(card.locator('.prayer-tags')).toHaveText('EveningPersonal');
+    await loginAs(api);
+    expect(await (await api.get('/api/prayers/tags')).json()).not.toContain('Personal');
+    expect(await (await api.get('/api/prayers/public')).json()).toContainEqual(expect.objectContaining({
+        id: item.id,
+        tags: ['Evening', 'Family'],
+        author: 'St. Thérèse',
+        century: 19,
+    }));
+});
+
+test('previous prayers filter includes only the last batch and guides the reader', async ({ page, context }) => {
+    const api = context.request;
+    await createPrayer(api, {
+        title: 'Unrelated prayer',
+    });
+    const first = await createPrayer(api, {
+        title: 'Last week',
+    });
+    await page.route('**/api/prayers', async route => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        for (const row of rows) {
+            row.previousDate = row.id === first.id ? '2026-01-08' : null;
+        }
+
+        await route.fulfill({
+            response,
+            json: rows,
+        });
+    });
+    // Navigate client-side so the fixture intercepts the list request after SSR.
+    await page.setViewportSize({
+        width: 1440,
+        height: 900,
+    });
+    await page.goto('/prayers/public');
+    await waitForHydration(page);
+    await page.locator('.desktop-header .brand').click();
+    await page.getByText('Previously prayed', {
+        exact: false,
+    }).click();
+    await expect(page.locator('.prayer-item')).toHaveCount(1);
+    await page.getByText('Begin praying').click();
+    await expect(page).toHaveURL(new RegExp('/prayer/' + first.id));
+    await page.getByRole('button', {
+        name: 'Mark prayed',
+        exact: true,
+    }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('.prayer-item')).toHaveCount(1);
+});
+
+test('public preview counts a daily mark without adding to the list and supports hiding tags', async ({ page, context }) => {
+    await createPrayer(context.request, {
+        ...listing,
+        tags: ['Evening'],
+    });
+    await loginAs(context.request, 'member');
+    await page.setViewportSize({
+        width: 390,
+        height: 844,
+    });
+    await page.goto('/prayers/public');
+    await waitForHydration(page);
+    const tile = page.locator('.tile').filter({
+        hasText: listing.title,
+    });
+    await page.locator('.search-toggle').click();
+    const fontSize = await page.locator('.search-field input').evaluate(input => getComputedStyle(input).fontSize);
+    expect(parseFloat(fontSize)).toBeGreaterThanOrEqual(16);
+    await page.locator('.search-toggle').click();
+    await page.locator('.dots-button').click();
+    await page.getByText('Hide tags', {
+        exact: true,
+    }).filter({
+        visible: true,
+    }).click();
+    await expect(tile.locator('.prayer-tags')).toBeHidden();
+    await tile.locator('.preview').click();
+    await page.getByRole('button', {
+        name: 'Mark prayed',
+    }).click();
+    await expect(page.getByRole('button', {
+        name: /Prayed today/,
+    })).toBeDisabled();
+    await page.reload();
+    await waitForHydration(page);
+    await expect(tile.locator('.prayer-tags')).toBeHidden();
+    await expect(tile.locator('.prayer-count')).toContainText('1');
+    await expect(tile.locator('footer button')).toHaveAttribute('aria-pressed', 'false');
 });

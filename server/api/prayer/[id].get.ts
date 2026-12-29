@@ -92,6 +92,8 @@ export default defineEventHandler(async (event) => {
 
     return {
         ...prayerRow,
+        tags: JSON.parse(String(prayerRow.tags)) as string[],
+        showDescription: Boolean(prayerRow.show_description),
         showPreview: Boolean(prayerRow.show_preview),
         isDraft,
         showTitleInThumbnail: prayerRow.show_title_in_thumbnail !== 0,

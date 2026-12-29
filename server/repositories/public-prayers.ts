@@ -1,8 +1,11 @@
 import type { PublicPrayerSummary } from '../../shared/prayer';
-import { getFirstContentImageUrl, getReadablePreview } from '../../shared/prayer';
+import { prayerDate, getFirstContentImageUrl, getReadablePreview } from '../../shared/prayer';
 
-type PublicRow = Omit<PublicPrayerSummary, 'hasVariants' | 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'showTitleInThumbnail'> & {
+type PublicRow = Omit<PublicPrayerSummary, 'tags' | 'showDescription' | 'isPrayed' | 'hasVariants' | 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'showTitleInThumbnail'> & {
     hasVariants: number;
+    tags: string;
+    showDescription: number;
+    isPrayed: number;
     body: string | null;
     cover: string | null;
     firstDayText: string | null;
@@ -30,6 +33,8 @@ const coverSource = `coalesce(
 export async function listPublicPrayers(db: D1Database, userId: string | null): Promise<PublicPrayerSummary[]> {
     const { results } = await db.prepare(`
         SELECT p.id, p.has_variants AS hasVariants, p.title, p.description, p.category, p.show_preview AS showPreview,
+            p.author, p.century, p.attribution, p.tags, p.show_description AS showDescription,
+            EXISTS(SELECT 1 FROM prayer_daily_marks WHERE prayer_id = p.id AND user_id = ?1 AND prayer_date = ?2) AS isPrayed,
             p.show_title_in_thumbnail AS showTitleInThumbnail, p.preview,
             p.user_id AS creatorId,
             CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName,
@@ -42,14 +47,14 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
             (SELECT substr(body, 1, 320) FROM prayer_days WHERE prayer_id = p.id ORDER BY day_number LIMIT 1) AS firstDayText,
             max(1, (SELECT count(*) FROM prayer_days WHERE prayer_id = p.id)) AS totalDays,
             EXISTS(SELECT 1 FROM prayer_positions WHERE prayer_id = p.id AND user_id = ?1) AS isAdded,
-            (SELECT count(DISTINCT user_id) FROM prayer_positions WHERE prayer_id = p.id AND user_id <> p.user_id) AS listCount,
+            (SELECT count(DISTINCT user_id) FROM prayer_positions WHERE prayer_id = p.id) AS listCount,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount
         FROM prayers p
         JOIN prayer_bodies pb ON pb.prayer_id = p.id
         LEFT JOIN users u ON u.uid = p.user_id
         WHERE p.visibility = 'public' AND p.deleted_at IS NULL AND p.draft_visibility IS NULL
         ORDER BY p.updated_at DESC, p.created_at DESC, p.id DESC
-    `).bind(userId).all<PublicRow>();
+    `).bind(userId, prayerDate(new Date())).all<PublicRow>();
 
     return results.map(({ body, cover, firstDayText, ...row }) => {
         const source = cover || getFirstContentImageUrl([], body);
@@ -57,6 +62,9 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
         const imageUrl = source?.startsWith('data:image/') ? `/api/prayer/${row.id}/cover` : remoteImage;
         return {
             ...row,
+            tags: JSON.parse(row.tags) as string[],
+            isPrayed: Boolean(row.isPrayed),
+            showDescription: Boolean(row.showDescription),
             hasVariants: Boolean(row.hasVariants),
             imageUrl,
             readPreview: getReadablePreview(body, row.preview || firstDayText || '', 320),

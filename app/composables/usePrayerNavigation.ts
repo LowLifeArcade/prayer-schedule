@@ -14,7 +14,15 @@ export function usePrayerNavigation(prayerId: string) {
         }
     });
 
-    const readerPrayers = computed(() => (loggedIn.value ? orderedPrayers(prayers.value ?? []) : []));
+    const previousOnly = useState('previous-prayers-only', () => false);
+    const readerPrayers = computed(() => {
+        const items = loggedIn.value ? orderedPrayers(prayers.value ?? []) : [];
+        if (previousOnly.value && items.some(item => item.id === prayerId && item.previousDate)) {
+            return items.filter(item => item.previousDate);
+        }
+
+        return items;
+    });
     const neighbors = computed(function getNeighbors() {
         const items = readerPrayers.value;
         const index = items.findIndex((item) => item.id === prayerId);

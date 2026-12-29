@@ -97,9 +97,7 @@
             </template>
             <template v-else>No public prayers yet.</template>
         </div>
-        <button v-if="tiles.length < filteredPublicPrayers.length" class="more secondary-btn" type="button" @click="limit += 18">
-            Show more prayers
-        </button>
+        <div v-if="tiles.length < filteredPublicPrayers.length" ref="sentinel" class="more" aria-hidden="true"></div>
         <SlideUpPanel
             :open="previewOpen && Boolean(selectedPrayer)"
             :label="previewTitle"
@@ -109,6 +107,10 @@
             <template v-if="selectedPrayer">
                 <div class="prayer-preview">
                     <NuxtLink class="eyebrow" :to="`/profile/${selectedPrayer.creatorId}`">{{ selectedPrayer.creatorName || 'Prayer List' }}</NuxtLink>
+                    <p>Prayer author · {{ selectedPrayer.author || selectedPrayer.creatorName || 'Prayer List' }}
+                        <span v-if="selectedPrayer.century"> · {{ centuryLabel(selectedPrayer.century) }}</span>
+                    </p>
+                    <a v-if="selectedPrayer.attribution" :href="selectedPrayer.attribution" target="_blank" rel="noopener noreferrer">Prayer source ↗</a>
                     <p v-if="selectedPrayer.description" class="intro">{{ selectedPrayer.description }}</p>
                     <PublicPrayerContent
                         :title="selectedPrayer.title"
@@ -119,7 +121,13 @@
                         :failed="previewFailed"
                         @day-change="onPreviewDayChange"
                     />
+                    <p v-if="actionError" role="alert">{{ actionError }}</p>
                     <div class="actions">
+                        <button v-if="loggedIn" type="button" class="secondary-btn"
+                            :disabled="selectedPrayer.isPrayed || updatingPrayerId !== null || !selectedPrayerDetail || previewPending"
+                            @click="markPrayed(selectedPrayer)">
+                            {{ selectedPrayer.isPrayed ? '✓ Prayed today' : 'Mark prayed' }}
+                        </button>
                         <button
                             v-if="loggedIn"
                             class="primary-btn"
@@ -153,7 +161,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
-import { formatPrayerTitle, prayerCategories } from '~~/shared/prayer';
+import { centuryLabel, formatPrayerTitle, prayerCategories } from '~~/shared/prayer';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 
 const route = useRoute();
@@ -174,11 +182,28 @@ const filteredPublicPrayers = computed(() => {
     return publicPrayers.value.filter((prayer) => {
         const matches = category.value === 'All' || (category.value === 'Multi-day'
             ? !prayer.hasVariants && prayer.totalDays > 1 : prayer.category === category.value);
-        return matches && (!query || [prayer.title, prayer.description, prayer.creatorName, prayer.category]
+        return matches && (!query || [prayer.title, prayer.description, prayer.creatorName, prayer.category, prayer.author, ...prayer.tags]
             .some((text) => text?.toLocaleLowerCase().includes(query)));
     });
 });
 const limit = ref(18);
+const sentinel = ref<HTMLElement | null>(null);
+watch(sentinel, (element, _, onCleanup) => {
+    if (!element) {
+        return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+        if (entry?.isIntersecting) {
+            limit.value += 18;
+        }
+    }, {
+        rootMargin: '400px',
+    });
+    observer.observe(element);
+    onCleanup(() => observer.disconnect());
+});
+usePrayerReset(() => void refresh());
 const tiles = computed(() => {
     const items = filteredPublicPrayers.value.slice(0, limit.value);
     // Give an illustrated prayer the wide slot in each group without changing filter membership.
@@ -205,6 +230,7 @@ watch(previewOpen, (open) => {
     }
 });
 const updatingPrayerId = ref<string | null>(null);
+const markingPrayer = ref(false);
 const openMenuId = ref<string | null>(null);
 const openMenuTrigger = ref<HTMLButtonElement | null>(null);
 const selectedPreviewDay = ref<number | null>(null);
@@ -304,7 +330,7 @@ function closePrayerMenu(returnFocus = false) {
 }
 
 function prayerActionLabel(prayer: PublicPrayerSummary) {
-    if (updatingPrayerId.value === prayer.id) {
+    if (!markingPrayer.value && updatingPrayerId.value === prayer.id) {
         return prayer.isAdded ? 'Removing' : 'Adding';
     }
 
@@ -318,6 +344,31 @@ function onSelectPrayer(prayerId: string) {
 
 function onPreviewDayChange(dayNumber: number) {
     selectedPreviewDay.value = dayNumber;
+}
+
+async function markPrayed(prayer: PublicPrayerSummary) {
+    if (updatingPrayerId.value || !selectedPrayerDetail.value) {
+        return;
+    }
+
+    updatingPrayerId.value = prayer.id;
+    markingPrayer.value = true;
+    actionError.value = '';
+    try {
+        await $fetch('/api/prayer/' + prayer.id + '/progress', {
+            method: 'POST',
+            body: {
+                dayNumber: selectedPrayerDetail.value.selectedDayNumber,
+                isComplete: true,
+            },
+        });
+        await refresh();
+    } catch {
+        actionError.value = 'Could not mark prayer. Please try again.';
+    } finally {
+        markingPrayer.value = false;
+        updatingPrayerId.value = null;
+    }
 }
 
 async function onTogglePrayer(prayer: PublicPrayerSummary) {
@@ -513,7 +564,7 @@ function editPrayerLocation(prayerId: string) {
     }
     .search:focus-within { outline: 2px solid var(--color-text); }
     .search svg { width: 2.3rem; stroke: currentColor; stroke-width: 1.8; fill: none; }
-    .search input { flex: 1; min-width: 0; background: transparent; color: inherit; outline: none; border: 0; }
+    .search input { font-size: max(16px, 1.6rem); flex: 1; min-width: 0; background: transparent; color: inherit; outline: none; border: 0; }
     .categories {
         overflow-x: auto;
         padding: 0.5rem 0.3rem 1.8rem;
@@ -540,7 +591,7 @@ function editPrayerLocation(prayerId: string) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 2.4rem;
     }
-    .more { display: flex; margin: 3rem auto; }
+    .more { height: 1px; display: flex; margin: 3rem auto; }
     .empty-state { text-align: center; padding: 7rem 1rem; }
     .empty-state button { text-decoration: underline; }
     .actions { flex-wrap: wrap; margin-top: 1rem; }

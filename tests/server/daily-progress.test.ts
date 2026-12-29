@@ -2,42 +2,96 @@ import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { recordProgress } from '../../server/repositories/d1-prayer-progress';
+import { listPublicPrayers } from '../../server/repositories/public-prayers';
 import { prayerDate } from '../../shared/prayer';
 
-// Exercise the actual migrations and write statements with an injected clock.
-it('preserves past counts and novena progress across the cutoff and same-day undo', async () => {
+function setup() {
     const sql = new DatabaseSync(':memory:');
-    try {
-        for (const file of readdirSync('db/migrations').filter((file) => file.endsWith('.sql')).sort()) {
-            sql.exec(readFileSync('db/migrations/' + file, 'utf8'));
-        }
 
-        sql.exec(`
+    for (const file of readdirSync('db/migrations')
+        .filter((file) => file.endsWith('.sql'))
+        .sort()) {
+        sql.exec(readFileSync('db/migrations/' + file, 'utf8'));
+    }
+
+    sql.exec(`
             INSERT INTO users(uid, email) VALUES ('owner', 'owner@example.invalid');
             INSERT INTO prayers(id, title, preview, user_id) VALUES ('p', 'Novena', '', 'owner');
             INSERT INTO prayer_positions(user_id, prayer_id, pos) VALUES ('owner', 'p', 1);
             INSERT INTO prayer_days(prayer_id, day_number, body) VALUES ('p', 1, ''), ('p', 2, '');
         `);
-        const db = {
-            prepare(query: string) {
-                const stmt = sql.prepare(query);
-                // D1 accepts positional values for numbered parameters.
-                return { bind: (...args: (string | number)[]) => {
-                    const values = query.includes('?1') ? [Object.fromEntries(args.map((v, i) => ['?' + (i + 1), v]))] : args;
-                    return { first: () => stmt.get(...values), run: () => stmt.run(...values) };
-                } };
-            },
-            batch: (statements: { run(): unknown }[]) => statements.map((s) => s.run()),
-        } as unknown as D1Database;
+    const db = {
+        prepare(query: string) {
+            const stmt = sql.prepare(query);
+            // D1 accepts positional values for numbered parameters.
+            return {
+                bind: (...args: (string | number)[]) => {
+                    const values = query.includes('?1')
+                        ? [Object.fromEntries(args.map((v, i) => ['?' + (i + 1), v]))]
+                        : args;
+                    return {
+                        first: () => stmt.get(...values),
+                        run: () => stmt.run(...values),
+                        all: () => ({
+                            results: stmt.all(...values),
+                        }),
+                    };
+                },
+            };
+        },
+        batch: (statements: { run(): unknown }[]) => statements.map((s) => s.run()),
+    } as unknown as D1Database;
+    return {
+        sql,
+        db,
+    };
+}
+
+it.each([
+    [10, 1, 20],
+    [52, 7, 104],
+])('counts two people praying %i times at %i-day intervals', async (times, interval, expected) => {
+    const { sql, db } = setup();
+    try {
+        sql.exec(`
+            INSERT INTO users(uid, email) VALUES ('member', 'member@example.invalid');
+            UPDATE prayers SET visibility = 'public';
+            INSERT INTO prayer_bodies(prayer_id, body) VALUES ('p', 'Lord, hear us.');
+        `);
+        for (let day = 0; day < times; day++) {
+            const date = new Date(Date.UTC(2025, 0, 1 + day * interval, 18));
+            for (const user of ['owner', 'member']) {
+                await recordProgress(db, user, 'p', 1, true, false, date);
+                await recordProgress(db, user, 'p', 1, true, false, date);
+            }
+        }
+
+        const [prayer] = await listPublicPrayers(db, 'member');
+        expect(prayer?.prayerCount).toBe(expected);
+    } finally {
+        sql.close();
+    }
+});
+
+// Exercise the actual migrations and write statements with an injected clock.
+it('preserves past counts and novena progress across the cutoff and same-day undo', async () => {
+    const { sql, db } = setup();
+    try {
         const before = new Date('2026-11-01T09:59:59Z');
         const after = new Date('2026-11-01T10:00:00Z');
 
         function dates() {
-            return sql.prepare('SELECT prayer_date FROM prayer_daily_marks ORDER BY prayer_date').all().map((r) => r.prayer_date);
+            return sql
+                .prepare('SELECT prayer_date FROM prayer_daily_marks ORDER BY prayer_date')
+                .all()
+                .map((r) => r.prayer_date);
         }
 
         function days() {
-            return sql.prepare('SELECT day_number FROM prayer_progress ORDER BY day_number').all().map((r) => r.day_number);
+            return sql
+                .prepare('SELECT day_number FROM prayer_progress ORDER BY day_number')
+                .all()
+                .map((r) => r.day_number);
         }
 
         await recordProgress(db, 'owner', 'p', 1, true, false, before);
@@ -49,7 +103,9 @@ it('preserves past counts and novena progress across the cutoff and same-day und
         await recordProgress(db, 'owner', 'p', 2, true, false, after);
         expect(dates()).toEqual(['2026-10-31', '2026-11-01']);
         expect(days()).toEqual([1, 2]);
-        expect(sql.prepare('SELECT max(prayed_at) AS latest FROM prayer_daily_marks').get()?.latest).toBe(after.getTime());
+        expect(sql.prepare('SELECT max(prayed_at) AS latest FROM prayer_daily_marks').get()?.latest).toBe(
+            after.getTime(),
+        );
         await recordProgress(db, 'owner', 'p', 2, false, false, after);
         expect(dates()).toEqual(['2026-10-31']);
         expect(days()).toEqual([1]);

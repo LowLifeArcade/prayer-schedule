@@ -77,6 +77,9 @@
                     <span aria-hidden="true">✓</span>
                     All prayers prayed today
                 </span>
+                <button v-if="previousDate" type="button" :aria-pressed="previousOnly" @click="previousOnly = !previousOnly">
+                    Previously prayed · {{ previousDate }}
+                </button>
             </div>
         </div>
         <HomeGuestView v-if="!loggedIn" />
@@ -86,6 +89,8 @@
             v-model:open-menu-id="openMenuId"
             :active-prayer-transition-id="activePrayerTransitionId"
             :search-query="searchQuery"
+            :previous-only="previousOnly && Boolean(previousDate)"
+            @tags-saved="refresh()"
             :bookmark="bookmark"
             @toggle-bookmark="onToggleBookmark"
             :actions="prayerListActions"
@@ -143,7 +148,18 @@ usePrayerReset(function refreshAfterReset() {
 
 const displayedPrayers = ref<PrayerSummary[]>([]);
 const { bookmark, toggleBookmark, clearBookmark } = usePrayerBookmark();
-const dailyPrayers = computed(() => orderedPrayers(displayedPrayers.value));
+const previousDate = computed(() => displayedPrayers.value.find(item => item.previousDate)?.previousDate);
+const previousOnly = useState('previous-prayers-only', () => false);
+watch(previousDate, (date) => {
+    if (!date) {
+        previousOnly.value = false;
+    }
+});
+
+const visibleBatch = computed(() => previousOnly.value && previousDate.value
+    ? displayedPrayers.value.filter(item => item.previousDate)
+    : displayedPrayers.value);
+const dailyPrayers = computed(() => orderedPrayers(visibleBatch.value));
 const bookmarkedPrayer = computed(() => dailyPrayers.value.find((item) => item.id === bookmark.value?.id));
 const continuation = computed(() => getPrayerBookmark(dailyPrayers.value));
 const nextPrayer = computed(() => continuation.value ?? dailyPrayers.value.find((item) => !item.isPrayed));
@@ -155,10 +171,10 @@ function sortPrayers(items: PrayerSummary[] = []) {
 
 const filteredPrayers = computed({
     get() {
-        return filterPrayers(displayedPrayers.value, searchQuery.value);
+        return filterPrayers(visibleBatch.value, searchQuery.value);
     },
     set(items: PrayerSummary[]) {
-        if (!searchQuery.value.trim()) {
+        if (!(previousOnly.value && previousDate.value) && !searchQuery.value.trim()) {
             displayedPrayers.value = items;
         }
     },
@@ -408,6 +424,7 @@ async function onAddPrayer(isDraft = false) {
             body: payload,
         });
         searchQuery.value = '';
+        previousOnly.value = false;
         showAddPrayerForm.value = false;
         resetPrayerEditor();
         refresh();

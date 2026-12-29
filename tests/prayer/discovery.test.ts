@@ -5,7 +5,11 @@ import { buildEditorPrayerPayload, createPrayerEditorState } from '../../app/com
 describe('public listing metadata', () => {
     it('keeps prayers without metadata readable', () => {
         const prayer = normalizePrayerWritePayload({ title: 'Angelus', body: 'The Angel of the Lord' });
-        expect(prayer).toMatchObject({ category: '', description: '', showPreview: false });
+        expect(prayer).toMatchObject({
+            category: '',
+            description: '',
+            showPreview: true,
+        });
         expect(tileExcerpt({ ...prayer, readPreview: '' })).toBe('The Angel of the Lord');
     });
     it.each([true, false])('preserves listing fields for multi-day=%s', (isMultiDay) => {
@@ -17,4 +21,19 @@ describe('public listing metadata', () => {
         expect(tileExcerpt({ ...prayer, readPreview: 'Lord, hear us.' })).toBe('Lord, hear us.');
         expect(tileExcerpt({ ...prayer, showPreview: false, readPreview: 'Lord, hear us.' })).toBe('');
     });
+});
+
+it('allows an image-only preview and deduplicates creator tags', () => {
+    const prayer = normalizePrayerWritePayload({
+        title: 'Angelus',
+        body: 'The Angel of the Lord',
+        showPreview: false,
+        showDescription: false,
+        tags: [' Mary ', 'mary', 'Daily   prayer'],
+    });
+    expect(prayer.tags).toEqual(['Mary', 'Daily prayer']);
+    expect(tileExcerpt({
+        ...prayer,
+        readPreview: prayer.body,
+    })).toBe('');
 });

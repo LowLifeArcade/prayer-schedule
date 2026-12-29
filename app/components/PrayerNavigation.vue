@@ -36,6 +36,7 @@
                 aria-label="Main navigation"
             >
                 <button v-if="showBack" type="button" @click="emit('home')">Home</button>
+                <button v-if="tagTools" type="button" @click="showTags = !showTags">{{ showTags ? 'Hide tags' : 'Show tags' }}</button>
                 <NuxtLink to="/prayers/public">Public Prayers</NuxtLink>
                 <NuxtLink to="/contact">Contact</NuxtLink>
                 <NuxtLink to="/about">About</NuxtLink>
@@ -114,7 +115,7 @@
                     </button>
                     <slot name="reader-actions" />
                     <button
-                        v-if="showMarkAllNotPrayed || contextActions.length"
+                        v-if="tagTools || showMarkAllNotPrayed || contextActions.length"
                         class="icon-button dots-button"
                         type="button"
                         :aria-label="actionsMenuOpen ? 'Close prayer actions' : 'Open prayer actions'"
@@ -170,7 +171,7 @@
         </header>
 
         <div
-            v-if="actionsMenuOpen && (showMarkAllNotPrayed || contextActions.length)"
+            v-if="actionsMenuOpen && (tagTools || showMarkAllNotPrayed || contextActions.length)"
             class="actions-menu compact-context-menu"
             role="menu"
             @click.stop
@@ -182,6 +183,7 @@
                 role="menuitem"
                 @click="onContextAction(action.id)"
             >{{ action.label }}</button>
+            <button v-if="tagTools" type="button" role="menuitem" @click="showTags = !showTags; closeMenus()">{{ showTags ? 'Hide tags' : 'Show tags' }}</button>
             <button
                 v-if="showMarkAllNotPrayed"
                 type="button"
@@ -320,6 +322,8 @@ const emit = defineEmits<{
 const router = useRouter();
 const { loggedIn, user, clear } = useUserSession();
 const navigationRoot = ref<HTMLElement | null>(null);
+const showTags = useTagVisibility();
+const tagTools = computed(() => props.active === 'public' || props.showMarkAllNotPrayed);
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchOpen = ref(false);
 const accountMenuOpen = ref(false);
@@ -580,7 +584,7 @@ watch(searchable, (isSearchable) => {
     outline: 0;
     background: transparent;
     color: var(--color-text);
-    font-size: 1.5rem;
+    font-size: max(16px, 1.5rem);
 }
 
 .account-menu {
