@@ -7,7 +7,7 @@ export function findPrayerMatches(root: Element, query: string) {
         const parent = node.parentElement;
         if (
             !parent ||
-            parent.closest('button,a,input,textarea,select,nav,.prayer-byline,.prayer-completion,.actions')
+            parent.closest('button,a,input,textarea,select,nav,.prayer-byline,.prayer-completion,.actions,.annotation-tools,.annotation-notes,.annotation-tip')
         ) {
             continue;
         }

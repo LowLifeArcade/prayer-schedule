@@ -154,92 +154,112 @@
                 />
             </figure>
 
-            <article
-                class="prayer-card"
-                :class="{ 'from-prayer-tile': activePrayerTransitionId === String(prayerId) }"
-                :style="prayerCardStyle"
+            <PrayerAnnotations
+                :key="JSON.stringify([prayerId, data.selectedDayNumber, user?.uid])"
+                v-slot="{ markers, editing }"
+                :prayer-id="String(prayerId)"
+                :day="Number(data.selectedDayNumber)"
+                :blocks="data.selectedBlocks"
+                :body="data.body"
+                :day-body="data.selectedDayBody"
             >
-                <div
-                    v-if="data?.selectedBlocks?.length"
-                    class="prayer-content"
+                <article
+                    @touchstart="editing && $event.stopPropagation()"
+                    :data-annotating="editing || undefined"
+                    class="prayer-card"
+                    :class="{ 'from-prayer-tile': activePrayerTransitionId === String(prayerId) }"
+                    :style="prayerCardStyle"
                 >
-                    <section
-                        v-for="block in data.selectedBlocks"
-                        :key="block.id"
-                        class="prayer-section"
-                        :class="{ dynamic: block.type === 'dynamic' }"
+                    <div
+                        v-if="data?.selectedBlocks?.length"
+                        class="prayer-content"
                     >
-                        <h2 v-if="block.name" class="section-name">{{ block.name }}</h2>
-                        <component
-                            :is="block.name ? 'h3' : 'h2'"
-                            v-if="block.title"
-                            class="section-title"
+                        <section
+                            v-for="block in data.selectedBlocks"
+                            :key="block.id"
+                            class="prayer-section"
+                            :class="{ dynamic: block.type === 'dynamic' }"
                         >
-                            {{ block.title }}
-                        </component>
-                        <img
-                            v-if="block.type === 'image' && block.imageUrl"
-                            class="content-image"
-                            :src="block.imageUrl"
-                            :alt="block.alt || block.title || data.title"
-                        />
+                            <h2 v-if="block.name" class="section-name">{{ block.name }}</h2>
+                            <component
+                                :is="block.name ? 'h3' : 'h2'"
+                                v-if="block.title"
+                                class="section-title"
+                            >
+                                {{ block.title }}
+                            </component>
+                            <img
+                                v-if="block.type === 'image' && block.imageUrl"
+                                class="content-image"
+                                :src="block.imageUrl"
+                                :alt="block.alt || block.title || data.title"
+                            />
+                            <PrayerText
+                                v-if="block.body"
+                                :body="block.body"
+                                :data-passage="block.id"
+                                :markers="markers.get(block.id)"
+                                :markdown="block.markdown"
+                            />
+                        </section>
+                    </div>
+                    <PrayerText
+                        v-else
+                        class="prayer-body"
+                        data-passage="body"
+                        :markers="markers.get('body')"
+                        :body="data.body || ''"
+                    />
+
+                    <section
+                        v-if="data?.selectedDayBody && !data?.selectedBlocks?.length"
+                        class="day-content"
+                    >
                         <PrayerText
-                            v-if="block.body"
-                            :body="block.body"
-                            :markdown="block.markdown"
+                            data-passage="day"
+                            :markers="markers.get('day')"
+                            :body="data.selectedDayBody"
                         />
                     </section>
-                </div>
-                <p
-                    v-else
-                    class="prayer-body"
-                >
-                    {{ data?.body }}
-                </p>
+                </article>
 
-                <section
-                    v-if="data?.selectedDayBody && !data?.selectedBlocks?.length"
-                    class="day-content"
+                <PrayerDailyProgress
+                    v-if="dailyProgressEnabled && data?.isAdded"
+                    :prayer-id="prayerId"
+                    :prayers="readerPrayers"
+                />
+                <div
+                    v-if="data?.isAdded"
+                    class="prayer-completion"
                 >
-                    <p>{{ data.selectedDayBody }}</p>
-                </section>
-            </article>
-
-            <PrayerDailyProgress
-                v-if="dailyProgressEnabled && data?.isAdded"
-                :prayer-id="prayerId"
-                :prayers="readerPrayers"
-            />
-            <div
-                v-if="data?.isAdded"
-                class="prayer-completion"
-            >
-                <div class="completion-actions">
-                    <button
-                        v-if="isSelectedDayComplete"
-                        class="undo-prayer"
-                        aria-label="Mark not prayed"
-                        title="Undo today's mark"
-                        :disabled="loadingList || savingProgress"
-                        @click="onDone(false)"
-                    >
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3" />
-                        </svg>
-                    </button>
-                    <button
-                        class="done-btn"
-                        :class="{ complete: isSelectedDayComplete }"
-                        :disabled="loadingList || savingProgress"
-                        @click="onDone(true)"
-                    >
-                        Mark prayed
-                    </button>
+                    <div class="completion-actions">
+                        <button
+                            v-if="isSelectedDayComplete"
+                            class="undo-prayer"
+                            aria-label="Mark not prayed"
+                            title="Undo today's mark"
+                            :disabled="loadingList || savingProgress"
+                            @click="onDone(false)"
+                        >
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3" />
+                            </svg>
+                        </button>
+                        <button
+                            class="done-btn"
+                            :class="{ complete: isSelectedDayComplete }"
+                            :disabled="loadingList || savingProgress"
+                            @click="onDone(true)"
+                        >
+                            Mark prayed
+                        </button>
+                    </div>
+                    <small v-if="neighbors.unprayed">
+                        Next: {{ neighbors.unprayed.title }}
+                    </small>
                 </div>
-                <small v-if="neighbors.unprayed">
-                    Next: {{ neighbors.unprayed.title }}
-                </small>
-            </div>
+
+            </PrayerAnnotations>
 
             <div class="actions">
                 <a
