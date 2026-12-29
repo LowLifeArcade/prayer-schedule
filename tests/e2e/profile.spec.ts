@@ -89,10 +89,13 @@ test('desktop profile link works for signed-out visitors and cancel discards edi
     await page.getByLabel('Display name').fill('Discard this');
     await page.getByRole('link', { name: 'Cancel' }).click();
     await expect(page.getByRole('heading', { name: 'Clare' })).toBeVisible();
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.getByRole('button', { name: 'Copy profile link' }).click();
-    const url = await page.evaluate(() => navigator.clipboard.readText());
-    expect(url).toBe(page.url());
+    await expect(page.getByRole('button', {
+        name: 'Copy profile link',
+    })).toHaveCount(0);
+    await expect(page.getByRole('heading', {
+        name: 'Interests',
+    })).toHaveCount(0);
+    const url = page.url();
     expect(url).toContain('/profile/' + user.uid);
     await context.clearCookies();
     await page.goto(url);

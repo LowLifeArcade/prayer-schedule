@@ -142,3 +142,22 @@ it('isolates saved filters by account even when IDs coincide', async () => {
     expect(await listFilters(db, 'other')).toEqual([filter]);
     sql.close();
 });
+
+it('lists only public prayers created by the visible profile', async () => {
+    const { sql, db } = setup();
+    try {
+        sql.exec(`
+            INSERT INTO users(uid, email) VALUES ('other', 'other@example.invalid');
+            UPDATE prayers SET visibility = 'public';
+            INSERT INTO prayers(id, title, preview, user_id, visibility) VALUES
+                ('q', 'Other prayer', '', 'other', 'public'),
+                ('r', 'Private prayer', '', 'owner', 'private');
+            INSERT INTO prayer_bodies(prayer_id, body) VALUES ('p', ''), ('q', ''), ('r', '');
+        `);
+        expect((await listPublicPrayers(db, 'other', 'owner')).map((item) => item.id)).toEqual(['p']);
+        sql.exec("UPDATE users SET profile_private = 1 WHERE uid = 'owner'");
+        expect(await listPublicPrayers(db, null, 'owner')).toEqual([]);
+    } finally {
+        sql.close();
+    }
+});

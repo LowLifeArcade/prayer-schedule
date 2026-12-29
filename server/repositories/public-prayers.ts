@@ -30,7 +30,7 @@ const coverSource = `coalesce(
 )`;
 
 // Never send embedded uploads or entire prayer bodies in the discovery response.
-export async function listPublicPrayers(db: D1Database, userId: string | null): Promise<PublicPrayerSummary[]> {
+export async function listPublicPrayers(db: D1Database, userId: string | null, creatorId: string | null = null): Promise<PublicPrayerSummary[]> {
     const { results } = await db.prepare(`
         SELECT p.id, p.has_variants AS hasVariants, p.title, p.description, p.category, p.show_preview AS showPreview,
             p.author, p.century, p.attribution, p.tags, p.show_description AS showDescription,
@@ -53,8 +53,9 @@ export async function listPublicPrayers(db: D1Database, userId: string | null): 
         JOIN prayer_bodies pb ON pb.prayer_id = p.id
         LEFT JOIN users u ON u.uid = p.user_id
         WHERE p.visibility = 'public' AND p.deleted_at IS NULL AND p.draft_visibility IS NULL
+          AND (?3 IS NULL OR (p.user_id = ?3 AND u.profile_private = 0))
         ORDER BY p.updated_at DESC, p.created_at DESC, p.id DESC
-    `).bind(userId, prayerDate(new Date())).all<PublicRow>();
+    `).bind(userId, prayerDate(new Date()), creatorId).all<PublicRow>();
 
     return results.map(({ body, cover, firstDayText, ...row }) => {
         const source = cover || getFirstContentImageUrl([], body);

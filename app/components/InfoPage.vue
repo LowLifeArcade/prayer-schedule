@@ -34,4 +34,10 @@ h1 {
     text-decoration-thickness: 1px;
 }
 .info-page :deep(a:hover) { text-decoration-thickness: 2px; }
+@media (width < 640px) {
+    .info-page {
+        padding: 0;
+        margin-bottom: calc(11rem + env(safe-area-inset-bottom));
+    }
+}
 </style>

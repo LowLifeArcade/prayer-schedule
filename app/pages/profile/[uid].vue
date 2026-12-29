@@ -1,25 +1,34 @@
 <template>
-    <InfoPage section="Profile">
+    <InfoPage class="profile" section="Profile">
         <p v-if="error">Profile unavailable.</p>
         <template v-else-if="profile">
-            <h1 v-if="profile.private">Private</h1>
-            <template v-else-if="'name' in profile">
-                <header>
+            <header>
+                <template v-if="!profile.private && 'name' in profile">
                     <ProfilePicture :src="profile.picture" :name="profile.name" />
                     <h1>{{ profile.name || 'Anonymous' }}</h1>
-                </header>
+                </template>
+                <h1 v-else>Private</h1>
+                <NuxtLink
+                    v-if="user?.uid === route.params.uid"
+                    class="edit-profile"
+                    to="/profile/edit"
+                >
+                    Edit profile
+                </NuxtLink>
+            </header>
+            <template v-if="!profile.private && 'name' in profile">
                 <p v-if="profile.bio">{{ profile.bio }}</p>
-                <section v-if="profile.tags.length">
-                    <h2>Interests</h2>
+                <div v-if="profile.tags.length" class="interests">
                     <ProfileTags :tags="profile.tags" />
-                </section>
+                </div>
             </template>
-            <ProfileFilters v-if="user?.uid === route.params.uid" />
-            <footer v-if="user?.uid === route.params.uid">
-                <NuxtLink to="/profile/edit">Edit profile</NuxtLink>
-                <button type="button" @click="copyLink">{{ copied ? 'Link copied' : 'Copy profile link' }}</button>
-                <input v-if="fallback" readonly :value="fallback" aria-label="Profile link" @focus="($event.target as HTMLInputElement).select()" />
-            </footer>
+            <section v-if="!profile.private">
+                <h2>Prayers created</h2>
+                <PublicPrayerGallery
+                    :key="String(route.params.uid)"
+                    :creator-id="String(route.params.uid)"
+                />
+            </section>
         </template>
     </InfoPage>
 </template>
@@ -28,26 +37,68 @@
 const route = useRoute();
 const { user } = useUserSession();
 const { data: profile, error } = await useFetch(() => `/api/profile/${encodeURIComponent(String(route.params.uid))}` as const);
-const copied = ref(false);
-const fallback = ref('');
 
-async function copyLink() {
-    const url = location.origin + location.pathname;
-    try {
-        await navigator.clipboard.writeText(url);
-        copied.value = true;
-    } catch { fallback.value = url; }
-}
-
-useSeoMeta({ title: 'Profile | Prayer Schedule', robots: 'noindex' });
+useSeoMeta({
+    title: 'Profile | Prayer Schedule',
+    robots: 'noindex',
+});
 </script>
 
 <style scoped>
-header, footer { display: flex; gap: 2.5rem; align-items: center; }
-h1 { font: 700 clamp(3.4rem, 4vw, 5.4rem)/1.1 Georgia, serif; overflow-wrap: anywhere; }
-p { max-width: 60ch; white-space: pre-line; overflow-wrap: anywhere; margin-top: 3rem; }
-section, footer { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--color-border-2); }
-h2 { margin-bottom: 1.6rem; font: 700 2.7rem Georgia, serif; }
-footer { flex-wrap: wrap; font-size: 1.8rem; }
-button { text-decoration: underline; text-underline-offset: 0.22em; }
+.profile :deep(.info-page) {
+    max-width: 84rem;
+
+    @media (width >= 640px) {
+        padding-top: clamp(2rem, 4vw, 4rem);
+    }
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.6rem;
+}
+
+header .portrait {
+    width: clamp(6rem, 10vw, 8rem);
+    font-size: 3rem;
+}
+
+h1 {
+    flex: 1;
+    min-width: 0;
+    font: 700 clamp(2.8rem, 4vw, 3.8rem)/1.1 Georgia, serif;
+    overflow-wrap: anywhere;
+}
+
+.edit-profile {
+    display: inline-flex;
+    align-items: center;
+    min-height: 4.4rem;
+    font-size: 1.55rem;
+    font-weight: 600;
+}
+
+header + p {
+    padding-block: 1.6rem;
+    font-size: 1.8rem;
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+header + .interests { margin-top: 1.4rem; }
+.interests :deep(.chips) { gap: 0.6rem; }
+.interests :deep(li) { font-size: 1.5rem; font-weight: 500; }
+.interests :deep(li > span) { padding: 0.3rem 1.1rem; }
+
+section {
+    margin-top: 2.4rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-border-2);
+}
+
+section h2 { padding-bottom: 2.4rem; font: 700 2.5rem Georgia, serif; }
+section :deep(.empty-state) { padding: 0.5rem 0; text-align: left; color: var(--color-text-muted); }
 </style>

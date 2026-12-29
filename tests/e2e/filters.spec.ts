@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createPrayer, loginAs, resetTestData, waitForHydration } from './helpers';
 
-test('saved chips filter the list and remain private on the profile', async function filters({ context, page }) {
+test('saved chips filter the list and stay off profiles', async function filters({ context, page }) {
     const api = context.request;
     await resetTestData(api);
     const { user } = await loginAs(api);
@@ -45,8 +45,11 @@ test('saved chips filter the list and remain private on the profile', async func
     await button('My canticles').click();
     await expect(page.locator('.prayer-item')).toHaveCount(2);
     await page.goto('/profile/' + user.uid);
-    await expect(page.getByText('My canticles')).toBeVisible();
-    await expect(page.getByText(/14th century/)).toBeVisible();
+    await waitForHydration(page);
+    await expect(page.getByRole('heading', {
+        name: 'Prayers created',
+    })).toBeVisible();
+    await expect(page.getByText('My canticles')).toHaveCount(0);
     await loginAs(api, 'member');
     await page.reload();
     await waitForHydration(page);
