@@ -334,6 +334,12 @@ async function onMoved(e: { data?: { id?: string }; newIndex?: number }) {
 }
 
 const showAddPrayerForm = ref(false);
+const listInactive = computed(function isListInactive() {
+    return !loggedIn.value || showAddPrayerForm.value || editing.value !== null;
+});
+
+useReaderWakeLock(listInactive);
+
 const showCancelConfirm = ref(false);
 const creatingPrayer = ref(false);
 const createErrorMessage = ref('');

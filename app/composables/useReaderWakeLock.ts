@@ -1,5 +1,5 @@
 export function useReaderWakeLock(editing: Ref<boolean>) {
-    const enabled = useState('reader-wake-lock', () => false);
+    const enabled = useState('reader-wake-lock', () => true);
     const supported = ref(false);
     const failed = ref(false);
     let lock: WakeLockSentinel | undefined;

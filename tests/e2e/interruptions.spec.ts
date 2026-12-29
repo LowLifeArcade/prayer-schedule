@@ -61,7 +61,7 @@ test('undo after advancing returns to the unmarked prayer', async function ({ pa
     await expect(mark).toBeVisible();
 });
 
-test('screen wake lock requires an explicit choice and releases on exit', async function ({ page, context }) {
+test('screen stays awake by default in the reader and prayer list and releases on exit', async function ({ page, context }) {
     await page.addInitScript(function mockScreenLock() {
         Object.defineProperty(navigator, 'wakeLock', {
             value: {
@@ -80,17 +80,30 @@ test('screen wake lock requires an explicit choice and releases on exit', async 
     await page.goto(`/prayer/${prayer.id}`);
     await waitForHydration(page);
     const root = page.locator('html');
-    await expect(root).not.toHaveAttribute('data-awake', 'yes');
-    await page.getByRole('button', {
-        name: 'Open prayer actions',
-    }).first().click();
-    await page.getByText('Keep screen awake', {
-        exact: true,
-    }).click();
+    await expect(root).toHaveAttribute('data-awake', 'yes');
+
+    async function toggleWakeLock(label: string) {
+        await page.getByRole('button', {
+            name: 'Open prayer actions',
+        }).first().click();
+        await page.getByText(label, {
+            exact: true,
+        }).click();
+    }
+
+    await toggleWakeLock('Allow screen to sleep');
+    await expect(root).toHaveAttribute('data-awake', 'no');
+    await toggleWakeLock('Keep screen awake');
     await expect(root).toHaveAttribute('data-awake', 'yes');
     await page.getByRole('link', {
         name: 'Home',
         exact: true,
     }).click();
+    await expect(page).toHaveURL('/');
+    await expect(root).toHaveAttribute('data-awake', 'yes');
+    await page.getByRole('link', {
+        name: 'Public Prayers',
+        exact: true,
+    }).first().click();
     await expect(root).toHaveAttribute('data-awake', 'no');
 });
