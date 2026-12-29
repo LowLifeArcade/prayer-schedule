@@ -61,7 +61,13 @@ test('a saved prayer replaces the begin chip', async function resumeSaved({ cont
         name: 'Bookmark prayer',
     }).click();
     await expect(page.getByText('Begin praying')).toHaveCount(0);
-    await expect(page.locator('.prayer-chips button')).toHaveCount(1);
-    await page.getByText('Go to bookmark').click();
+    const shortcuts = page.locator('.prayer-chips');
+    await expect(shortcuts.getByRole('button', {
+        name: 'Continue praying',
+        exact: true,
+    })).toHaveCount(0);
+    await shortcuts.getByRole('button', {
+        name: 'Go to bookmark',
+    }).click();
     await expect(page.locator('h1')).toHaveText(title);
 });
