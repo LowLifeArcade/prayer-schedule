@@ -17,6 +17,7 @@
             v-for="item in displayedPrayers"
             :key="item.id"
             class="prayer-item"
+            :data-returning="returnId === String(item.id) || undefined"
         >
             <div
                 class="prayer"
@@ -235,4 +236,41 @@ const {
     deletePrayer: onDelete,
     selectDay: onDaySelect,
 } = actions;
+const returnId = useState<string | null>('return-prayer', () => null);
+let frame = 0;
+let timeout: ReturnType<typeof setTimeout>;
+
+function revealPrayer() {
+    if (!returnId.value || !displayedPrayers.value.length) {
+        return;
+    }
+
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(function centerPrayer() {
+        document.querySelector('.prayer-item[data-returning]')?.scrollIntoView({
+            block: 'center',
+        });
+        clearTimeout(timeout);
+        timeout = setTimeout(function clearHighlight() {
+            returnId.value = null;
+        }, 8000);
+    });
+}
+
+onMounted(revealPrayer);
+watch(displayedPrayers, revealPrayer, {
+    flush: 'post',
+});
+onBeforeUnmount(function clearReturn() {
+    cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+    returnId.value = null;
+});
 </script>
+
+<style scoped>
+.prayer-item[data-returning] .prayer {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+</style>

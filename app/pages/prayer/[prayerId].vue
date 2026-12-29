@@ -75,6 +75,12 @@
             @touchend.passive="onTouchEnd"
             @touchcancel="cancelSwipe"
         >
+            <p
+                v-if="wakeLockFailed"
+                role="status"
+            >
+                This device couldn’t keep the screen awake.
+            </p>
             <section class="prayer-hero">
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
@@ -184,6 +190,11 @@
                 </section>
             </article>
 
+            <PrayerDailyProgress
+                v-if="dailyProgressEnabled && data?.isAdded"
+                :prayer-id="prayerId"
+                :prayers="readerPrayers"
+            />
             <div
                 v-if="data?.isAdded"
                 class="prayer-completion"
@@ -274,10 +285,11 @@
 </template>
 
 <script setup>
-import { formatPrayerTitle, variantLabel } from '~~/shared/prayer';
+import { formatPrayerTitle, prayerDate, variantLabel } from '~~/shared/prayer';
 
 // use lib to adjust textwrap flow on the fly for when user pinch zooms
 // https://www.npmjs.com/package/@chenglou/pretext
+const dailyProgressEnabled = useFeatureFlag('dailyProgress');
 const route = useRoute();
 const prayerId = route.params.prayerId;
 const savingProgress = ref(false);
@@ -343,7 +355,8 @@ onMounted(function restoreBookmark() {
     onBeforeUnmount(() => cancelAnimationFrame(frame));
 });
 
-const { loggedIn } = useUserSession();
+const { loggedIn, user } = useUserSession();
+const completion = usePrayerUndo();
 const router = useRouter();
 const isEditing = computed(() => route.name === 'prayer-prayerId-edit');
 const previousPath = ref('');
@@ -382,6 +395,10 @@ const prayerCardStyle = computed(() => ({
 usePrayerReset(function refreshAfterReset() {
     if (!isEditing.value) {
         void refresh();
+
+        if (loggedIn.value) {
+            void refreshList();
+        }
     }
 });
 
@@ -392,6 +409,12 @@ const isSelectedDayComplete = computed(() => {
 
     return data.value?.prayedDayNumber === selectedDayNumber.value;
 });
+const readingReady = computed(
+    () => data.value?.isAdded && !pending.value && !isEditing.value && !isSelectedDayComplete.value,
+);
+useReadingPosition(prayerId, selectedDayNumber, readingReady);
+
+const { enabled: keepAwake, supported: canKeepAwake, failed: wakeLockFailed } = useReaderWakeLock(isEditing);
 const contextActions = computed(() => {
     const actions = [];
 
@@ -401,6 +424,13 @@ const contextActions = computed(() => {
 
     if (data.value?.isAdded && !data.value.hasVariants && data.value?.totalDays > 1) {
         actions.push({ id: 'restart', label: 'Restart days' });
+    }
+
+    if (canKeepAwake.value) {
+        actions.push({
+            id: 'screen',
+            label: keepAwake.value ? 'Allow screen to sleep' : 'Keep screen awake',
+        });
     }
 
     return actions;
@@ -507,6 +537,11 @@ async function copyPrayerLink() {
 
 function onContextAction(id) {
     detailsDialog.value.close();
+
+    if (id === 'screen') {
+        keepAwake.value = !keepAwake.value;
+        return;
+    }
 
     if (id === 'edit') {
         router.push({
@@ -653,6 +688,15 @@ async function onDone() {
 
     savingProgress.value = true;
     const shouldComplete = !isSelectedDayComplete.value;
+    const undo = {
+        prayerId,
+        uid: user.value?.uid || '',
+        date: prayerDate(new Date()),
+        title: readerTitle.value,
+    };
+    const canUndo = shouldComplete && data.value?.totalDays === 1 && Boolean(undo.uid);
+    completion.value = null;
+
     try {
         await $fetch(`/api/prayer/${prayerId}/progress`, {
             method: 'post',
@@ -672,10 +716,16 @@ async function onDone() {
         await refreshList();
         if (neighbors.value.unprayed) {
             await move('unprayed');
+            if (canUndo) {
+                completion.value = undo;
+            }
             return;
         }
 
         await router.push('/');
+        if (canUndo) {
+            completion.value = undo;
+        }
     } finally {
         savingProgress.value = false;
     }

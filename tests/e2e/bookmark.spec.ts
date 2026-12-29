@@ -72,6 +72,7 @@ test('bookmarks only on leaving an unfinished prayer and returns to skipped pray
     await expect(heading).toHaveText(skipped.title);
     await expect(savedButton).toHaveAttribute('aria-pressed', 'true');
     await savedButton.click();
+    await page.mouse.wheel(0, -500);
     await page.getByRole('link', {
         name: 'Home',
         exact: true,

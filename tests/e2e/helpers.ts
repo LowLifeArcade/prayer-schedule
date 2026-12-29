@@ -16,7 +16,18 @@ export async function loginBrowser(context: BrowserContext, persona: 'owner' | '
 }
 
 export async function waitForHydration(page: Page) {
-    await page.waitForFunction(() => Boolean((document.querySelector('#__nuxt') as Element & { __vue_app__?: unknown })?.__vue_app__));
+    await page.waitForFunction(function hydrationFinished() {
+        const root = document.querySelector<Element & {
+            __vue_app__?: {
+                config: {
+                    globalProperties: {
+                        $nuxt?: { isHydrating: boolean };
+                    };
+                };
+            };
+        }>('#__nuxt');
+        return root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false;
+    });
 }
 
 export async function createPrayer(request: APIRequestContext, overrides: Record<string, unknown> = {}) {

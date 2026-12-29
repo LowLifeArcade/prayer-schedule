@@ -5,6 +5,9 @@ export default defineNuxtConfig({
     css: ['~/assets/css/main.css', '~/assets/css/prayers-page.css'],
     runtimeConfig: {
         public: {
+            features: {
+                dailyProgress: false,
+            },
             oauthGoogleClientId: '',
         },
     },

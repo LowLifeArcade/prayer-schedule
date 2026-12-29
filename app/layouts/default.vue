@@ -1,6 +1,7 @@
 <template>
     <div class="v-base-layout">
         <slot />
+        <PrayerUndo />
     </div>
 </template>
 
