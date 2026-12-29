@@ -134,13 +134,7 @@ const emit = defineEmits<{
     saved: [filter: PrayerFilter];
     removed: [id: string];
 }>();
-const colors = {
-    Rose: '#c85368',
-    Gold: '#cf902e',
-    Green: '#398368',
-    Blue: '#5379bc',
-    Violet: '#8965ba',
-};
+const colors = prayerColors;
 const draft = reactive<PrayerFilter>({
     id: props.filter?.id ?? crypto.randomUUID(),
     color: props.filter?.color,

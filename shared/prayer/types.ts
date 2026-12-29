@@ -148,6 +148,8 @@ export interface PrayerListDay {
 }
 
 export interface PrayerSummary extends Partial<PrayerMetadata> {
+    tileSize?: string;
+    markerColor?: string | null;
     previousDate?: string | null;
     prayedDayNumber: number | null;
     prayedAt: number | null;

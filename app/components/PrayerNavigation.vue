@@ -745,12 +745,7 @@ watch(searchable, (isSearchable) => {
     }
 
     .brand {
-        color: white;
-        font-size: 3rem;
-        font-weight: 900;
-        line-height: 1;
         box-shadow: 0 0.3rem 0.6rem rgb(91 24 18 / 18%), 0 1rem 2rem rgb(91 24 18 / 20%);
-        white-space: nowrap;
     }
 
     .back-link .desktop-context {

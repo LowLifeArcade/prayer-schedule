@@ -18,6 +18,8 @@
         class="prayers"
         :data-view="listView ? 'list' : 'grid'"
         draggable=".prayer-item"
+        filter=".ctx-menu, .ctx-menu *"
+        :prevent-on-filter="false"
         :disabled="filtered || Boolean(searchQuery.trim())"
         :delay="250"
         :delay-on-touch-only="true"
@@ -29,6 +31,7 @@
             v-for="item in displayedPrayers"
             :key="item.id"
             class="prayer-item"
+            :data-size="listView ? undefined : item.tileSize"
             :data-returning="returnId === String(item.id) || undefined"
         >
             <div
@@ -56,6 +59,15 @@
                 >
                     ✓
                 </span>
+                <svg
+                    v-if="item.markerColor"
+                    class="marker-ribbon"
+                    width="19" height="26" viewBox="0 0 16 20"
+                    :fill="item.markerColor"
+                    aria-label="Prayer marker"
+                >
+                    <path d="M2 1h12v18l-6-4-6 4z" />
+                </svg>
                 <button
                     v-if="!item.isDraft && bookmark && item.id === bookmark.id"
                     type="button"
@@ -89,12 +101,9 @@
                     :alt="item.title"
                     @click="onPrayerClick(item.id, item.currentDayNumber)"
                 />
-                <div
-                    class="title"
-                    :class="{ 'title-hidden': !listView && !item.isDraft && item.showTitleInThumbnail === false }"
-                >
+                <div class="title">
                     <h3
-                        v-if="listView || item.isDraft || item.showTitleInThumbnail !== false"
+                        v-if="listView || showTileTitle(item)"
                         @click="onPrayerClick(item.id, item.currentDayNumber)"
                     >
                         {{ item.title || 'Untitled prayer' }}
@@ -117,8 +126,34 @@
                             v-if="openMenuId === item.id"
                             class="ctx-menu"
                             role="menu"
+                            popover="auto"
+                            @vue:mounted="showMenu"
+                            @toggle="onMenuToggle($event, item.id)"
                             @click.stop
                         >
+                            <div class="tile-options" @pointerdown.stop>
+                                <strong>Marker color</strong>
+                                <div class="swatches">
+                                    <button type="button" aria-label="No marker" :aria-pressed="!item.markerColor"
+                                        @click="saveTile(item, item.tileSize, null)">×</button>
+                                    <button v-for="(color, name) in prayerColors" :key="name" type="button"
+                                        :aria-label="name" :aria-pressed="item.markerColor === color"
+                                        :style="{ backgroundColor: color }" @click="saveTile(item, item.tileSize, color)" />
+                                    <input type="color" aria-label="Custom marker color" :value="item.markerColor || prayerColors.Blue"
+                                        @change="saveTile(item, item.tileSize, ($event.target as HTMLInputElement).value)" />
+                                </div>
+                                <template v-if="!listView">
+                                    <strong>Tile size</strong>
+                                    <div class="sizes">
+                                        <button v-for="size in ['1x1', '2x1', '1x2', '2x2']" :key="size" type="button"
+                                            :aria-pressed="(item.tileSize || '1x1') === size"
+                                            @click="saveTile(item, size, item.markerColor ?? null)">
+                                            {{ size.replace('x', '×') }}
+                                        </button>
+                                    </div>
+                                </template>
+                                <span v-if="tileError" role="alert">Could not save. Try again.</span>
+                            </div>
                             <ul>
                                 <li role="menuitem" tabindex="0" @click.stop="editTags(item)" @keydown.enter.prevent.stop="editTags(item)">Edit my tags</li>
                                 <li
@@ -257,10 +292,57 @@
 </template>
 
 <script setup lang="ts">
+import type { VNode } from 'vue';
 import { VueDraggable } from 'vue-draggable-plus';
 import { variantLabel, type PrayerSummary } from '~~/shared/prayer';
 
 const interactionFetch = useInteractionFetch();
+
+const savingTile = ref(false);
+const tileError = ref(false);
+
+function showMenu(node: VNode) {
+    const menu = node.el as HTMLElement;
+    const anchor = menu.previousElementSibling!.getBoundingClientRect();
+    tileError.value = false;
+    menu.showPopover();
+    const left = Math.min(anchor.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8);
+    const top = anchor.bottom + menu.offsetHeight + 12 <= window.innerHeight
+        ? anchor.bottom + 4
+        : Math.min(anchor.top - menu.offsetHeight - 4, window.innerHeight - menu.offsetHeight - 8);
+    menu.style.left = Math.max(8, left) + 'px';
+    menu.style.top = Math.max(8, top) + 'px';
+}
+
+function onMenuToggle(event: Event, id: string) {
+    if (!(event.target as HTMLElement).matches(':popover-open') && openMenuId.value === id) {
+        openMenuId.value = null;
+    }
+}
+
+async function saveTile(item: PrayerSummary, tileSize = '1x1', markerColor: string | null) {
+    if (savingTile.value) {
+        return;
+    }
+
+    savingTile.value = true;
+    tileError.value = false;
+    try {
+        await interactionFetch('/api/prayer/' + item.id + '/tile', {
+            method: 'PUT',
+            body: {
+                tileSize,
+                markerColor,
+            },
+        });
+        item.tileSize = tileSize;
+        item.markerColor = markerColor;
+    } catch {
+        tileError.value = true;
+    } finally {
+        savingTile.value = false;
+    }
+}
 
 const tagPrayer = ref<PrayerSummary | null>(null);
 const personalTags = ref<string[]>([]);
@@ -299,6 +381,11 @@ async function saveTags(tags: string[] | null) {
     }
 }
 
+function showTileTitle(item: PrayerSummary) {
+    const compact = (item.tileSize ?? '1x1') === '1x1';
+    return !compact || !item.currentDayImageUrl || item.isDraft || item.showTitleInThumbnail !== false;
+}
+
 function previewText(item: PrayerSummary) {
     const text = item.currentDayPreview || item.preview || '';
     return text.trim().replace(/[\r\n]\s*/g, '\n');
@@ -327,8 +414,12 @@ const { activePrayerTransitionId, actions, bookmark, searchQuery } = defineProps
 }>();
 const emit = defineEmits<{ tagsSaved: []; add: []; toggleBookmark: [item: PrayerSummary] }>();
 const showTags = useTagVisibility();
-const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
-const openMenuId = defineModel<string | null>('openMenuId', { default: null });
+const displayedPrayers = defineModel<PrayerSummary[]>({
+    required: true,
+});
+const openMenuId = defineModel<string | null>('openMenuId', {
+    default: null,
+});
 const {
     onMoved,
     toggleMenu,

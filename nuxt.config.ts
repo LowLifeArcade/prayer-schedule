@@ -17,7 +17,7 @@ export default defineNuxtConfig({
         },
     },
     devtools: { enabled: true },
-    css: ['~/assets/css/main.css', '~/assets/css/prayers-page.css'],
+    css: ['~/assets/css/main.css'],
     runtimeConfig: {
         public: {
             features: {

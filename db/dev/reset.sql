@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS prayer_daily_marks;
 DROP TABLE IF EXISTS prayer_progress;
 DROP TABLE IF EXISTS prayer_days;
 DROP TABLE IF EXISTS prayer_bodies;
+DROP TABLE IF EXISTS removed_prayer_positions;
 DROP TABLE IF EXISTS prayer_positions;
 DROP TABLE IF EXISTS prayers;
 DROP TABLE IF EXISTS user_identities;

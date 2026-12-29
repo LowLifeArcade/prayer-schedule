@@ -2,6 +2,8 @@ import { prayerSearchText } from '~~/shared/prayer/search';
 import { prayerDate, getFirstContentImageUrl, parseContentBlocks, renderContentBlocks } from '~~/shared/prayer';
 
 interface PrayerListRow {
+    tileSize: string;
+    markerColor: string | null;
     id: string;
     title: string;
     user_id: string;
@@ -51,6 +53,7 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'Cache-Control', 'private, no-store');
     const prayers = await db.sql`
         SELECT
+            pp.tile_size AS tileSize, pp.marker_color AS markerColor,
             p.description, p.category, p.century, p.attribution,
             coalesce(nullif(p.author, ''), CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name, '') END) AS author,
             coalesce(pp.personal_tags, p.tags) AS tags,

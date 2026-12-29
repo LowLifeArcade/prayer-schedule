@@ -1,4 +1,9 @@
 @import './base.css';
+@import './prayers-page.css';
+
+.v-base-layout {
+    font-size: 1.9rem;
+}
 
 :root {
     --surface-corner: superellipse(2.3);
@@ -85,7 +90,13 @@ form {
 
 .logo {
     color: white;
-    display: grid;
+    display: inline-grid;
+    width: max-content;
+    max-width: 100%;
+    font-size: 3rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
     place-items: center;
     background-color: firebrick;
     height: 7rem;

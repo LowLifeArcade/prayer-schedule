@@ -28,18 +28,23 @@ export default defineEventHandler(async (event) => {
 
     const result = await d1
         .prepare(
-            `INSERT OR IGNORE INTO prayer_positions (user_id, prayer_id, list_name, pos)
-             VALUES (
-                ?, ?, ?,
-                (
-                    SELECT COALESCE(MAX(pos), 0) + 1000
-                    FROM prayer_positions
-                    WHERE user_id = ?
-                        AND list_name = ?
-                )
-             )`,
+            `WITH positions AS (
+                SELECT pos FROM prayer_positions WHERE user_id = ?1 AND list_name = ?3
+            )
+            INSERT INTO prayer_positions (user_id, prayer_id, list_name, pos, tile_size, marker_color, personal_tags)
+            SELECT ?1, ?2, ?3,
+                CASE
+                    WHEN saved.pos IS NULL THEN (SELECT coalesce(max(pos), 0) + 1000 FROM positions)
+                    WHEN saved.pos IN (SELECT pos FROM positions) THEN
+                        (saved.pos + coalesce((SELECT max(pos) FROM positions WHERE pos < saved.pos), saved.pos - 1000)) / 2.0
+                    ELSE saved.pos
+                END,
+                coalesce(saved.tile_size, '1x1'), saved.marker_color, saved.personal_tags
+            FROM (SELECT 1) LEFT JOIN removed_prayer_positions saved
+                ON saved.user_id = ?1 AND saved.prayer_id = ?2 AND saved.list_name = ?3
+            WHERE true ON CONFLICT(list_name, user_id, prayer_id) DO NOTHING`,
         )
-        .bind(user.uid, id, listName, user.uid, listName)
+        .bind(user.uid, id, listName)
         .run();
 
     if (!result.success) {

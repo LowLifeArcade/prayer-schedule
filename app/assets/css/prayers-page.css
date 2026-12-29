@@ -333,10 +333,55 @@
     .ctx-menu {
         border-radius: var(--panel-radius, 0.8rem);
         corner-shape: var(--surface-corner);
-        position: absolute;
-        top: calc(100% + 0.6rem);
-        right: 0;
-        min-width: 17rem;
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        width: min(30rem, calc(100vw - 16px));
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        color: var(--color-text);
+        font-size: 1.6rem;
+        text-align: left;
+
+        .tile-options {
+            display: grid;
+            gap: 1rem;
+            padding: 1rem;
+            border-bottom: 1px solid var(--color-border);
+            margin-bottom: 0.6rem;
+
+            div {
+                display: flex;
+                justify-content: space-between;
+                gap: 0.6rem;
+            }
+
+            button, input {
+                cursor: pointer;
+                border: 1px solid var(--color-border-2);
+                color: inherit;
+                background: var(--color-surface);
+                height: 3.2rem;
+                padding: 0;
+                border-radius: 0.6rem;
+                flex: 1;
+                min-width: 0;
+            }
+
+            .swatches button, input {
+                width: 3rem;
+                height: 3rem;
+                flex: 0 1 3rem;
+                border-radius: 50%;
+                overflow: hidden;
+            }
+
+            [aria-pressed='true'] {
+                outline: 2px solid var(--color-text);
+                outline-offset: 2px;
+            }
+        }
         box-shadow: 0 1.2rem 2.4rem rgba(0 0 0 / 0.22);
         padding: 0.6rem;
         z-index: 3;
@@ -473,6 +518,51 @@
         &[data-view='grid'] {
             grid-auto-rows: 1fr;
 
+            [data-size^='2'] {
+                grid-column: span 2;
+            }
+
+            [data-size$='2'] {
+                grid-row: span 2;
+
+                .prayer .prayer-image {
+                    aspect-ratio: auto;
+                    height: 0;
+                    flex: 2 1 0;
+                    max-height: none;
+                    min-height: 16rem;
+                }
+            }
+
+            [data-size='2x1'] .prayer:has(.prayer-image) {
+                display: grid;
+                grid-template-columns: 42% minmax(0, 1fr);
+                grid-template-rows: auto 1fr auto auto;
+
+                > :is(.draft-badge, .title, .tile-preview, .day-picker, .prayer-tags) {
+                    grid-column: 2;
+                    min-width: 0;
+                }
+
+                &:has(.draft-badge) {
+                    grid-template-rows: auto auto 1fr auto auto;
+                }
+
+                .prayer-image {
+                    grid-area: 1 / 1 / -1;
+                    contain: size;
+                    height: 100%;
+                    max-height: none;
+                    min-height: 0;
+                    aspect-ratio: auto;
+                    margin: 0;
+                }
+
+                .tile-preview {
+                    min-height: 2lh;
+                }
+            }
+
             .prayer {
                 height: 100%;
                 padding: clamp(1.2rem, 1.5vw, 2rem);
@@ -525,6 +615,7 @@
                     }
                 }
 
+                .marker-ribbon,
                 .bookmark-badge {
                     grid-area: bookmark;
                     position: static;
@@ -621,8 +712,7 @@
                 font-weight: 700;
             }
 
-            .prayed-badge,
-            .bookmark-badge {
+            .prayed-badge {
                 position: absolute;
                 top: -1.3rem;
                 right: -1.3rem;
@@ -641,15 +731,34 @@
                 box-shadow: 0 0.8rem 1.8rem rgba(0, 0, 0, 0.2);
             }
 
-            .prayed-badge + .bookmark-badge {
-                right: 2.3rem;
+            .marker-ribbon,
+            .bookmark-badge {
+                position: absolute;
+                top: -1.5rem;
+                right: 3.8rem;
+                z-index: 1;
+                display: grid;
+                place-items: center;
+                width: 2.6rem;
+                height: 3.2rem;
+                filter: drop-shadow(0 2px 2px rgb(0 0 0 / 25%));
+            }
+
+            .marker-ribbon:has(+ .bookmark-badge) {
+                transform: translateX(-1.3rem);
             }
 
             .bookmark-badge {
-                background: var(--color-text);
-                color: var(--color-text-alt);
+                background: transparent;
+                color: var(--color-text);
+                border: none;
                 padding: 0;
                 cursor: pointer;
+
+                svg {
+                    width: 2.4rem;
+                    height: 3rem;
+                }
             }
 
             .prayer-image {
@@ -662,14 +771,11 @@
             }
 
             .title {
-                display: flex;
-                align-items: flex-start;
-                justify-content: space-between;
+                flex: none;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: start;
                 width: 100%;
-
-                &.title-hidden {
-                    justify-content: flex-end;
-                }
 
                 h3 {
                     cursor: pointer;
@@ -679,6 +785,7 @@
                 }
 
                 .ctx-menu-section {
+                    grid-column: 2;
                     position: relative;
                     z-index: 2;
 
@@ -706,51 +813,6 @@
                         &:focus-visible {
                             outline: 2px solid var(--color-text);
                             outline-offset: 2px;
-                        }
-                    }
-
-                    .ctx-menu {
-                        border-radius: var(--panel-radius, 0.8rem);
-                        corner-shape: var(--surface-corner);
-                        position: absolute;
-                        top: calc(100% + 0.6rem);
-                        right: 0;
-                        min-width: 13rem;
-                        box-shadow: 0 1.2rem 2.4rem rgba(0 0 0 / 0.22);
-                        padding: 0.6rem;
-                        z-index: 3;
-                        background: var(--color-surface-2);
-                        border: 1px solid var(--color-border-2);
-                        cursor: default;
-
-                        ul {
-                            display: grid;
-                            gap: 0.2rem;
-
-                            li {
-                                display: flex;
-                                align-items: center;
-                                justify-content: space-between;
-                                gap: 1rem;
-                                min-height: 3.6rem;
-                                padding: 0.8rem 1rem;
-                                border-radius: 0.6rem;
-                                color: var(--color-text);
-                                cursor: pointer;
-                                outline: none;
-                                transition:
-                                    background-color 140ms ease,
-                                    color 140ms ease;
-
-                                &:hover,
-                                &:focus-visible {
-                                    background: var(--color-surface);
-                                }
-                            }
-
-                            .delete {
-                                color: var(--color-danger, #b63b31);
-                            }
                         }
                     }
                 }

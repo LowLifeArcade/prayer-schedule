@@ -95,6 +95,17 @@
                                 title="Prayed today"
                             >✓</span>
                             <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
+                            <button
+                                type="button"
+                                class="close-prayer"
+                                aria-label="Close prayer"
+                                title="Close prayer"
+                                @click="router.push('/')"
+                            >
+                                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                                </svg>
+                            </button>
                         </div>
                     </div>
                     <p
@@ -203,15 +214,29 @@
                 v-if="data?.isAdded"
                 class="prayer-completion"
             >
-                <button
-                    class="done-btn"
-                    :class="{ complete: isSelectedDayComplete }"
-                    :disabled="loadingList || savingProgress"
-                    @click="onDone"
-                >
-                    {{ isSelectedDayComplete ? 'Mark not prayed' : 'Mark prayed' }}
-                </button>
-                <small v-if="!isSelectedDayComplete && neighbors.unprayed">
+                <div class="completion-actions">
+                    <button
+                        v-if="isSelectedDayComplete"
+                        class="undo-prayer"
+                        aria-label="Mark not prayed"
+                        title="Undo today's mark"
+                        :disabled="loadingList || savingProgress"
+                        @click="onDone(false)"
+                    >
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3" />
+                        </svg>
+                    </button>
+                    <button
+                        class="done-btn"
+                        :class="{ complete: isSelectedDayComplete }"
+                        :disabled="loadingList || savingProgress"
+                        @click="onDone(true)"
+                    >
+                        Mark prayed
+                    </button>
+                </div>
+                <small v-if="neighbors.unprayed">
                     Next: {{ neighbors.unprayed.title }}
                 </small>
             </div>
@@ -655,20 +680,20 @@ async function onDayChange(dayNumber) {
     });
 }
 
-async function onDone() {
+async function onDone(shouldComplete) {
     if (savingProgress.value) {
         return;
     }
 
     savingProgress.value = true;
-    const shouldComplete = !isSelectedDayComplete.value;
+    const alreadyMarked = isSelectedDayComplete.value;
     const undo = {
         prayerId,
         uid: user.value?.uid || '',
         date: prayerDate(new Date()),
         title: readerTitle.value,
     };
-    const canUndo = shouldComplete && data.value?.totalDays === 1 && Boolean(undo.uid);
+    const canUndo = shouldComplete && !alreadyMarked && data.value?.totalDays === 1 && Boolean(undo.uid);
     completion.value = null;
 
     try {
@@ -785,47 +810,29 @@ async function onRestart() {
     }
 
     .prayer-hero {
-        position: relative;
-
-        /* @media (720px <= width < 1400px) {
-            &:has(.prayed-check) {
-                padding-right: 4.4rem;
-            }
-        } */
-
         display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 2.4rem;
-        padding-block: 1.2rem 0.4rem;
-
-        align-items: stretch;
         flex-direction: column;
         gap: 1.8rem;
-
-        /* @media (width < 720px) {
-            &:has(.prayed-check) .hero-copy {
-                padding-right: 4.4rem;
-            }
-        } */
+        padding-block: 1.2rem 0.4rem;
     }
 
     .hero-title {
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 1rem;
+
+        h1 {
+            overflow-wrap: anywhere;
+        }
     }
 
     .hero-tools {
         display: flex;
-        align-self: flex-start;
         align-items: center;
         gap: 0.8rem;
 
         @media (width < 1400px) {
-            position: absolute;
-            top: 1.2rem;
-            right: 0;
-
             .prayer-details-trigger {
                 display: none;
             }
@@ -851,6 +858,7 @@ async function onRestart() {
         min-width: 0;
     }
 
+    .close-prayer,
     .prayer-bookmark-trigger,
     .prayer-details-trigger,
     .prayer-details button {
@@ -1183,14 +1191,35 @@ async function onRestart() {
         border-top: 1px solid var(--color-border);
     }
 
-    .prayer-completion {
+    .completion-actions {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.8rem;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .undo-prayer {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        color: var(--color-text-muted);
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+
+    .prayer-completion {
+        margin-top: 2.4rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--color-border);
+        display: flex;
+        flex-flow: row-reverse wrap;
+        align-items: flex-start;
+        gap: 1.2rem;
 
         small {
-            text-align: right;
+            flex: 1 1 16rem;
+            text-align: left;
             overflow-wrap: anywhere;
             font-size: 1.4rem;
         }
