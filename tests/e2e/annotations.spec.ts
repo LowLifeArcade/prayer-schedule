@@ -24,7 +24,19 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     await expect(publicSwitch).not.toBeChecked();
     await publicSwitch.click();
     await expect(publicSwitch).toBeChecked();
+    const publicNotes = page.waitForResponse(function (response) {
+        return response.url().endsWith(url + '&public=1') && response.ok();
+    });
+    await page.reload();
+    await waitForHydration(page);
+    await publicNotes;
+    await section.click();
+    await expect(publicSwitch).toBeChecked();
     await publicSwitch.press('Space');
+    await expect(publicSwitch).not.toBeChecked();
+    await page.reload();
+    await waitForHydration(page);
+    await section.click();
     await expect(publicSwitch).not.toBeChecked();
     await section.click();
     await edit.click();

@@ -24,7 +24,10 @@ const sharing = ref<Annotation>();
 const published = ref<Annotation[]>([]);
 const ready = ref(false);
 const editing = ref(false);
-const showPublic = ref(false);
+const showPublic = useCookie<boolean>('show-public-annotations', {
+    default: () => false,
+    maxAge: 31536000,
+});
 const publicMessage = ref('');
 const open = ref(false);
 const cursor = ref<Anchor>();
@@ -116,7 +119,7 @@ async function load() {
     }
 }
 
-async function togglePublic() {
+async function loadPublic() {
     published.value = [];
     publicMessage.value = '';
     active.value = undefined;
@@ -132,8 +135,9 @@ async function togglePublic() {
             publicMessage.value = result.truncated ? 'Showing the first 200 public notes.' : '';
         }
     } catch {
-        publicMessage.value = 'Could not load public notes. Try again.';
-        showPublic.value = false;
+        if (showPublic.value) {
+            publicMessage.value = 'Could not load public notes. Toggle off and on to retry.';
+        }
     }
 }
 
@@ -281,6 +285,10 @@ function leave(event: Event) {
 
 onMounted(() => {
     load();
+    if (showPublic.value) {
+        loadPublic();
+    }
+
     document.addEventListener('selectionchange', capture);
     document.addEventListener('click', markerEvent);
     document.addEventListener('mouseover', markerEvent);
@@ -562,7 +570,7 @@ function jump(item: Reference) {
                     v-model="showPublic"
                     role="switch"
                     type="checkbox"
-                    @change="togglePublic"
+                    @change="loadPublic"
                 />
                 Show public annotations
             </label>
