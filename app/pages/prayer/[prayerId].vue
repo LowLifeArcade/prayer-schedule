@@ -78,7 +78,19 @@
             <section class="prayer-hero">
                 <div class="hero-copy">
                     <p class="eyebrow">{{ dayLabel }}</p>
-                    <h1>{{ readerTitle }}</h1>
+                    <div class="hero-title">
+                        <h1>{{ readerTitle }}</h1>
+                        <div class="hero-tools">
+                            <span
+                                v-if="isSelectedDayComplete"
+                                class="prayed-check"
+                                role="img"
+                                aria-label="Prayed today"
+                                title="Prayed today"
+                            >✓</span>
+                            <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
+                        </div>
+                    </div>
                     <p
                         v-if="data?.totalDays > 1 && !data.hasVariants"
                         class="progress-note"
@@ -111,16 +123,6 @@
                             </button>
                         </div>
                     </div>
-                </div>
-                <div class="hero-tools">
-                    <span
-                        v-if="isSelectedDayComplete"
-                        class="prayed-check"
-                        role="img"
-                        aria-label="Prayed today"
-                        title="Prayed today"
-                    >✓</span>
-                    <PrayerDetailsTrigger @click="detailsDialog.showModal()" />
                 </div>
             </section>
 
@@ -761,11 +763,11 @@ async function onRestart() {
     .prayer-hero {
         position: relative;
 
-        @media (720px <= width < 1400px) {
+        /* @media (720px <= width < 1400px) {
             &:has(.prayed-check) {
                 padding-right: 4.4rem;
             }
-        }
+        } */
 
         display: flex;
         align-items: flex-end;
@@ -773,15 +775,20 @@ async function onRestart() {
         gap: 2.4rem;
         padding-block: 1.2rem 0.4rem;
 
-        @media (width < 720px) {
-            align-items: stretch;
-            flex-direction: column;
-            gap: 1.8rem;
+        align-items: stretch;
+        flex-direction: column;
+        gap: 1.8rem;
 
+        /* @media (width < 720px) {
             &:has(.prayed-check) .hero-copy {
                 padding-right: 4.4rem;
             }
-        }
+        } */
+    }
+
+    .hero-title {
+        display: flex;
+        justify-content: space-between;
     }
 
     .hero-tools {
@@ -955,25 +962,25 @@ async function onRestart() {
         gap: 1.2rem;
         min-width: 0;
 
-        @media (width < 720px) {
-            width: 100%;
+        width: 100%;
 
-            .day-picker {
-                min-width: 0;
-                grid-template-columns: minmax(0, 1fr);
-            }
-
-            .day-picker .day-options {
-                flex-wrap: nowrap;
-                overflow-x: auto;
-                overscroll-behavior-x: contain;
-                padding: 0.3rem;
-            }
-
-            .day-option {
-                flex: none;
-            }
+        .day-picker {
+            min-width: 0;
+            grid-template-columns: minmax(0, 1fr);
         }
+
+        .day-picker .day-options {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            padding: 0.3rem;
+        }
+
+        .day-option {
+            flex: none;
+        }
+        /* @media (width < 720px) {
+        } */
 
         .day-picker {
             display: grid;
