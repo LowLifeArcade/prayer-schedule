@@ -1,3 +1,4 @@
+import { getSettings, saveNightlyReset, clearMarks } from '../../server/repositories/settings';
 import { deleteFilter, listFilters, saveFilter } from '../../server/repositories/prayer-filters';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -157,6 +158,34 @@ it('lists only public prayers created by the visible profile', async () => {
         expect((await listPublicPrayers(db, 'other', 'owner')).map((item) => item.id)).toEqual(['p']);
         sql.exec("UPDATE users SET profile_private = 1 WHERE uid = 'owner'");
         expect(await listPublicPrayers(db, null, 'owner')).toEqual([]);
+    } finally {
+        sql.close();
+    }
+});
+
+it('carries marks only when requested and preserves earlier history on manual reset', async () => {
+    const { sql, db } = setup();
+    try {
+        sql.exec("UPDATE prayers SET visibility = 'public'; INSERT INTO prayer_bodies(prayer_id, body) VALUES ('p', 'Amen')");
+        const before = new Date('2025-01-01T18:00Z');
+        const after = new Date('2025-01-02T18:00Z');
+        expect((await getSettings(db, 'owner')).nightlyReset).toBe(true);
+        await recordProgress(db, 'owner', 'p', 1, true, false, before);
+        expect((await listPublicPrayers(db, 'owner'))[0]?.isPrayed).toBe(false);
+        await saveNightlyReset(db, 'owner', false, before);
+        expect((await listPublicPrayers(db, 'owner'))[0]?.isPrayed).toBe(true);
+        await recordProgress(db, 'owner', 'p', 1, false, false, after);
+        expect((await listPublicPrayers(db, 'owner'))[0]?.isPrayed).toBe(false);
+        await recordProgress(db, 'owner', 'p', 2, true, false, after);
+        await clearMarks(db, 'owner', after);
+        const [prayer] = await listPublicPrayers(db, 'owner');
+        expect(prayer?.isPrayed).toBe(false);
+        expect(prayer?.prayerCount).toBe(1);
+        expect(sql.prepare('SELECT day_number FROM prayer_progress').all()).toEqual([
+            {
+                day_number: 1,
+            },
+        ]);
     } finally {
         sql.close();
     }

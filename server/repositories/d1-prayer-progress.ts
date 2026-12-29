@@ -25,9 +25,15 @@ export async function recordProgress(
     const removeToday = db.prepare(
         'DELETE FROM prayer_daily_marks WHERE prayer_id = ? AND user_id = ? AND prayer_date = ?',
     ).bind(prayerId, userId, date);
+    const clearEarlier = db.prepare(`
+        UPDATE prayer_daily_marks SET cleared = 1
+        WHERE prayer_id = ? AND user_id = ? AND prayer_date < ? AND cleared = 0
+            AND prayer_date >= (SELECT keep_marks_from FROM users WHERE uid = ?)
+    `).bind(prayerId, userId, date, userId);
     if (reset) {
         await db.batch([
             db.prepare('DELETE FROM prayer_progress WHERE prayer_id = ? AND user_id = ?').bind(prayerId, userId),
+            clearEarlier,
             removeToday,
         ]);
     } else if (complete) {
@@ -45,7 +51,7 @@ export async function recordProgress(
         const previous = await db.prepare(
             'SELECT completed_at FROM prayer_progress WHERE prayer_id = ? AND user_id = ? AND day_number = ?',
         ).bind(prayerId, userId, dayNumber).first<{ completed_at: number }>();
-        const statements = [removeToday];
+        const statements = [clearEarlier, removeToday];
         if (previous && prayerDate(new Date(previous.completed_at * 1000)) === date) {
             statements.push(db.prepare(`DELETE FROM prayer_progress
                 WHERE prayer_id = ? AND user_id = ? AND day_number = ? AND completed_at = ?`)

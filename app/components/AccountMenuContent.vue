@@ -1,8 +1,9 @@
 <template>
     <div class="account-menu-content">
-        <div
-            v-if="loggedIn"
-            class="account-identity"
+        <NuxtLink
+            v-if="loggedIn && user?.uid"
+            :to="`/profile/${user.uid}`"
+            class="account-identity menu-link"
         >
             <img
                 v-if="user?.picture"
@@ -11,20 +12,16 @@
                 class="avatar"
             />
             <span>{{ user?.given_name || user?.name || 'Your account' }}</span>
-        </div>
+        </NuxtLink>
         <a
             v-else
             class="menu-link"
             href="/auth/google"
         >Sign in</a>
         <template v-if="loggedIn && user?.uid">
-            <NuxtLink class="menu-link" :to="`/profile/${user.uid}`">View profile</NuxtLink>
             <NuxtLink class="menu-link" to="/profile/edit">Edit profile</NuxtLink>
         </template>
-        <div class="theme-section">
-            <span class="menu-heading">Appearance</span>
-            <ThemeToggle />
-        </div>
+        <NuxtLink class="menu-link" to="/settings">Settings</NuxtLink>
         <button
             v-if="loggedIn"
             type="button"
@@ -53,15 +50,26 @@ const emit = defineEmits<{
 <style scoped>
 .account-menu-content {
     display: grid;
-    gap: 1.2rem;
+    gap: 0.2rem;
 }
 
 .account-identity {
     display: flex;
     align-items: center;
     gap: 1rem;
-    font-size: 1.5rem;
-    font-weight: 800;
+    margin-bottom: 0.6rem;
+    overflow-wrap: anywhere;
+}
+
+.account-identity::after {
+    content: '';
+    width: 0.8rem;
+    height: 0.8rem;
+    flex: none;
+    margin-left: auto;
+    border: solid var(--color-text-muted);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
 }
 
 .avatar {
@@ -72,22 +80,10 @@ const emit = defineEmits<{
     object-fit: cover;
 }
 
-.theme-section {
-    display: grid;
-    gap: 0.7rem;
-}
-
-.menu-heading {
-    color: var(--color-text-muted);
-    font-size: 1.2rem;
-    font-weight: 800;
-    text-transform: uppercase;
-}
-
 .menu-link {
     display: flex;
     align-items: center;
-    min-height: 4rem;
+    min-height: 4.4rem;
     padding: 0.8rem;
     border: 0;
     border-radius: 0.8rem;
@@ -95,7 +91,7 @@ const emit = defineEmits<{
     color: var(--color-text);
     cursor: pointer;
     font-size: 1.5rem;
-    font-weight: 800;
+    font-weight: 600;
     text-align: left;
     text-decoration: none;
 }
@@ -106,6 +102,8 @@ const emit = defineEmits<{
 }
 
 .logout-link {
+    margin-top: 0.6rem;
+    color: var(--color-text-muted);
     width: 100%;
 }
 </style>

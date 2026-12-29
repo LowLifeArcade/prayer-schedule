@@ -262,7 +262,29 @@ test('reader and list update the public prayed total, including bulk undo', asyn
     await card.getByRole('button', { name: 'Prayer actions' }).click();
     await page.getByRole('menuitem', { name: 'Mark prayed' }).click();
     await expect(card.locator('.prayed-badge')).toBeVisible();
-    await page.getByRole('button', { name: 'Mark all not prayed' }).click();
+    await page.getByRole('button', {
+        name: 'Open account menu',
+    }).click();
+    await expect(page.locator('.account-identity:visible')).toHaveAttribute('href', /^\/profile\//);
+    await page.getByRole('link', {
+        name: 'Settings',
+    }).click();
+    await expect(page.getByRole('group', {
+        name: 'Color theme',
+    })).toBeVisible();
+    const toggle = page.getByRole('switch');
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await page.reload();
+    await waitForHydration(page);
+    await expect(toggle).not.toBeChecked();
+    await page.getByRole('button', {
+        name: 'Mark all not prayed',
+    }).click();
+    await expect(page.getByText('All prayers marked not prayed.')).toBeVisible();
+    await page.goto('/');
+    await expect(card).toBeVisible();
     await expect(card.locator('.prayed-badge')).toHaveCount(0);
     await page.goto('/prayers/public');
     await expect(tile.getByRole('img', { name: 'Prayed 0 times' })).toBeVisible();

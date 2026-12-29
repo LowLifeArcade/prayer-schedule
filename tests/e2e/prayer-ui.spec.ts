@@ -399,7 +399,6 @@ test.describe('authenticated prayer UI', () => {
         const grid = page.locator('.prayers');
         const add = grid.getByRole('button', { name: 'Add prayer' });
         const tools = page.getByRole('group', { name: 'Prayer list tools' });
-        const reset = tools.getByRole('button', { name: 'Mark all not prayed' });
         const search = tools.getByRole('searchbox');
         await expect(add).toBeVisible();
         await expect(add).toHaveCSS('border-style', 'dashed');
@@ -408,12 +407,7 @@ test.describe('authenticated prayer UI', () => {
         expect(tile.x).toBeGreaterThan(last.x);
         expect(tile.y).toBeCloseTo(last.y);
         expect(tile.width).toBeCloseTo(last.width, 0);
-        await expect(reset).toBeDisabled();
-        await grid.getByRole('button', { name: 'Prayer actions' }).first().click();
-        await page.getByRole('menuitem', { name: 'Mark prayed' }).click();
-        await expect(reset).toBeEnabled();
-        await reset.click();
-        await expect(grid.locator('.prayed-badge')).toHaveCount(0);
+        await expect(tools.getByText('Mark all not prayed')).toHaveCount(0);
         await search.fill('Morning');
         await expect(grid.locator('.prayer')).toHaveCount(1);
         await search.clear();

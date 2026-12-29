@@ -13,9 +13,7 @@
                 active="home"
                 :searchable="loggedIn"
                 :search-query="searchQuery"
-                :show-mark-all-not-prayed="loggedIn"
                 @search="searchQuery = $event"
-                @mark-all-not-prayed="onMarkAllCurrentDaysNotPrayed"
             />
             <div
                 v-if="loggedIn"
@@ -30,16 +28,6 @@
                     </svg>
                     <input v-model="searchQuery" type="search" aria-label="Search prayers" placeholder="Search prayers" />
                 </label>
-                <button
-                    type="button"
-                    :disabled="markingAll || !displayedPrayers.some((item) => item.isPrayed)"
-                    @click="onMarkAllCurrentDaysNotPrayed"
-                >
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                        <path d="M3 4v6h6 M3 10a9 9 0 1 1 2 8" />
-                    </svg>
-                    Mark all not prayed
-                </button>
             </div>
             <div
                 v-if="loggedIn && (displayedPrayers.length || filters.length)"
@@ -482,24 +470,6 @@ async function confirmRestartPrayer() {
         },
     });
     await refresh();
-}
-
-const markingAll = ref(false);
-
-async function onMarkAllCurrentDaysNotPrayed() {
-    if (markingAll.value) {
-        return;
-    }
-
-    closeMenu();
-    const items = displayedPrayers.value.filter((item) => item.isPrayed);
-    markingAll.value = true;
-    try {
-        await Promise.all(items.map((item) => setPrayerCurrentDayProgress(item, false)));
-    } finally {
-        markingAll.value = false;
-        await refresh();
-    }
 }
 
 function onEdit(prayerId: string) {

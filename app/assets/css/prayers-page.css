@@ -272,8 +272,7 @@
                 stroke-linejoin: round;
             }
 
-            .list-search,
-            button {
+            .list-search {
                 display: flex;
                 align-items: center;
                 gap: 1rem;
@@ -282,9 +281,6 @@
                 border: 1px solid var(--color-border-2);
                 border-radius: 1rem;
                 background: var(--color-surface);
-            }
-
-            .list-search {
                 width: min(36rem, 50%);
 
                 &:focus-within {
@@ -298,20 +294,6 @@
                     background: transparent;
                     outline: none;
                     color: var(--color-text);
-                }
-            }
-
-            button {
-                font-weight: 700;
-
-                &:disabled {
-                    color: var(--color-text-muted);
-                    cursor: default;
-                    background: transparent;
-                }
-
-                &:enabled:hover {
-                    border-color: currentColor;
                 }
             }
         }

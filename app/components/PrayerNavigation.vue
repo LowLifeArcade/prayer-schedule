@@ -115,7 +115,7 @@
                     </button>
                     <slot name="reader-actions" />
                     <button
-                        v-if="tagTools || showMarkAllNotPrayed || contextActions.length"
+                        v-if="tagTools || contextActions.length"
                         class="icon-button dots-button"
                         type="button"
                         :aria-label="actionsMenuOpen ? 'Close prayer actions' : 'Open prayer actions'"
@@ -171,7 +171,7 @@
         </header>
 
         <div
-            v-if="actionsMenuOpen && (tagTools || showMarkAllNotPrayed || contextActions.length)"
+            v-if="actionsMenuOpen && (tagTools || contextActions.length)"
             class="actions-menu compact-context-menu"
             role="menu"
             @click.stop
@@ -184,12 +184,6 @@
                 @click="onContextAction(action.id)"
             >{{ action.label }}</button>
             <button v-if="tagTools" type="button" role="menuitem" @click="showTags = !showTags; closeMenus()">{{ showTags ? 'Hide tags' : 'Show tags' }}</button>
-            <button
-                v-if="showMarkAllNotPrayed"
-                type="button"
-                role="menuitem"
-                @click="onMarkAllNotPrayed"
-            >Mark all not prayed</button>
         </div>
 
         <div
@@ -279,7 +273,6 @@ const props = withDefaults(defineProps<{
     showSearchResults?: boolean;
     searchMatchCount?: number;
     activeSearchMatch?: number;
-    showMarkAllNotPrayed?: boolean;
     showBack?: boolean;
     backOnTitle?: boolean;
     contextActions?: Array<{ id: string; label: string }>;
@@ -291,7 +284,6 @@ const props = withDefaults(defineProps<{
     showSearchResults: false,
     searchMatchCount: 0,
     activeSearchMatch: 0,
-    showMarkAllNotPrayed: false,
     showBack: false,
     contextActions: () => [],
 });
@@ -303,7 +295,6 @@ const {
     showSearchResults,
     searchMatchCount,
     activeSearchMatch,
-    showMarkAllNotPrayed,
     showBack,
     contextActions,
 } = toRefs(props);
@@ -314,7 +305,6 @@ const emit = defineEmits<{
     nextSearchMatch: [];
     back: [];
     home: [];
-    markAllNotPrayed: [];
     contextAction: [id: string];
     dismissOverlays: [];
 }>();
@@ -323,16 +313,11 @@ const router = useRouter();
 const { loggedIn, user, clear } = useUserSession();
 const navigationRoot = ref<HTMLElement | null>(null);
 const showTags = useTagVisibility();
-const tagTools = computed(() => props.active === 'public' || props.showMarkAllNotPrayed);
+const tagTools = computed(() => props.active === 'public' || (props.active === 'home' && loggedIn.value));
 const searchInput = ref<HTMLInputElement | null>(null);
 const searchOpen = ref(false);
 const accountMenuOpen = ref(false);
 const actionsMenuOpen = ref(false);
-
-function onMarkAllNotPrayed() {
-    actionsMenuOpen.value = false;
-    emit('markAllNotPrayed');
-}
 
 function onContextAction(id: string) {
     actionsMenuOpen.value = false;

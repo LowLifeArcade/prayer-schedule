@@ -7,7 +7,6 @@
         show-search-results
         :search-match-count="searchMatchCount"
         :active-search-match="activeSearchMatch"
-        :show-mark-all-not-prayed="showMarkAllNotPrayed"
         :context-actions="contextActions"
         :back-on-title="backOnTitle"
         show-back
@@ -16,7 +15,6 @@
         @search="emit('search', $event)"
         @previous-search-match="emit('previousSearchMatch')"
         @next-search-match="emit('nextSearchMatch')"
-        @mark-all-not-prayed="emit('markAllNotPrayed')"
         @context-action="emit('contextAction', $event)"
     >
         <template #reader-position>
@@ -42,7 +40,6 @@ defineProps<{
     searchQuery?: string;
     searchMatchCount?: number;
     activeSearchMatch?: number;
-    showMarkAllNotPrayed?: boolean;
     contextActions?: Array<{ id: string; label: string }>;
 }>();
 
@@ -52,7 +49,6 @@ const emit = defineEmits<{
     search: [query: string];
     previousSearchMatch: [];
     nextSearchMatch: [];
-    markAllNotPrayed: [];
     contextAction: [id: string];
 }>();
 </script>

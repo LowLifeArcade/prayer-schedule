@@ -34,7 +34,7 @@ export async function listPublicPrayers(db: D1Database, userId: string | null, c
     const { results } = await db.prepare(`
         SELECT p.id, p.has_variants AS hasVariants, p.title, p.description, p.category, p.show_preview AS showPreview,
             p.author, p.century, p.attribution, p.tags, p.show_description AS showDescription,
-            EXISTS(SELECT 1 FROM prayer_daily_marks WHERE prayer_id = p.id AND user_id = ?1 AND prayer_date = ?2) AS isPrayed,
+            EXISTS(SELECT 1 FROM current_prayer_marks WHERE prayer_id = p.id AND user_id = ?1 AND prayer_date >= coalesce(keep_marks_from, ?2)) AS isPrayed,
             p.show_title_in_thumbnail AS showTitleInThumbnail, p.preview,
             p.user_id AS creatorId,
             CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName,

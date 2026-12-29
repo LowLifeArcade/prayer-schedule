@@ -73,8 +73,8 @@ export default defineEventHandler(async (event) => {
                 WHERE history.user_id = ${session.user.uid} AND history.prayer_date < ${today}
                     AND EXISTS (SELECT 1 FROM prayer_positions position
                         WHERE position.user_id = history.user_id AND position.prayer_id = history.prayer_id))
-        LEFT JOIN prayer_daily_marks mark
-            ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date = ${today}
+        LEFT JOIN current_prayer_marks mark
+            ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date >= coalesce(mark.keep_marks_from, ${today})
         WHERE p.deleted_at IS NULL
             AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id)
     `;

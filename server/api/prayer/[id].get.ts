@@ -25,8 +25,8 @@ export default defineEventHandler(async (event) => {
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
             AND pp.user_id = ${userId}
-        LEFT JOIN prayer_daily_marks mark
-            ON mark.prayer_id = p.id AND mark.user_id = ${userId} AND mark.prayer_date = ${prayerDate(new Date())}
+        LEFT JOIN current_prayer_marks mark
+            ON mark.prayer_id = p.id AND mark.user_id = ${userId} AND mark.prayer_date >= coalesce(mark.keep_marks_from, ${prayerDate(new Date())})
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
             AND (p.draft_visibility IS NULL OR p.user_id = ${userId})
