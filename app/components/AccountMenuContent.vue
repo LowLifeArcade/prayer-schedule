@@ -21,10 +21,6 @@
             <NuxtLink class="menu-link" :to="`/profile/${user.uid}`">View profile</NuxtLink>
             <NuxtLink class="menu-link" to="/profile/edit">Edit profile</NuxtLink>
         </template>
-        <nav class="info-links" aria-label="About and contact">
-            <NuxtLink class="menu-link" to="/about">About</NuxtLink>
-            <NuxtLink class="menu-link" to="/contact">Contact</NuxtLink>
-        </nav>
         <div class="theme-section">
             <span class="menu-heading">Appearance</span>
             <ThemeToggle />
@@ -58,10 +54,6 @@ const emit = defineEmits<{
 .account-menu-content {
     display: grid;
     gap: 1.2rem;
-}
-
-@media (width >= 1400px) {
-    .info-links { display: none; }
 }
 
 .account-identity {
