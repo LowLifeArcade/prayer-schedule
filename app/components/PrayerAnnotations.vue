@@ -26,7 +26,7 @@ const ready = ref(false);
 const editing = ref(false);
 const showPublic = ref(false);
 const publicMessage = ref('');
-const open = ref(true);
+const open = ref(false);
 const cursor = ref<Anchor>();
 const caret = ref('');
 const hint = computed(() => {
@@ -287,11 +287,12 @@ onBeforeUnmount(() => {
     window.removeEventListener('scroll', hide);
     window.removeEventListener('pagehide', save);
 });
+
 function toggle() {
     editing.value = !editing.value;
     linking.value = undefined;
     cursor.value = undefined;
-    open.value = true;
+
     if (!editing.value) {
         save();
     }
@@ -427,51 +428,51 @@ function jump(item: Reference) {
         class="annotation-tools"
         :class="{ expanded: editing }"
     >
-        <template v-if="editing">
-            <label
-                ><input
-                    v-model="showPublic"
-                    type="checkbox"
-                    @change="togglePublic"
-                />
-                See public annotations</label
-            >
-            <button
-                :disabled="
-                    !cursor || !ready || (!linking && notes.length >= 200) || (linking?.anchors.length ?? 0) >= 30
-                "
-                aria-label="Add footnote"
-                @mousedown.prevent
-                @click="add()"
-            >
-                +
-            </button>
-            <button
-                :disabled="!active || !notes.includes(active.note)"
-                aria-label="Remove footnote"
-                @click="active && remove(active.note, active)"
-            >
-                −
-            </button>
-        </template>
-        <button
-            aria-label="Annotate prayer"
-            :aria-pressed="editing"
-            @click="toggle"
+        <div
+            class="annotation-bar"
+            role="group"
+            aria-label="Annotation tools"
         >
-            <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                aria-hidden="true"
+            <template v-if="editing">
+                <button
+                    :disabled="
+                        !cursor || !ready || (!linking && notes.length >= 200) || (linking?.anchors.length ?? 0) >= 30
+                    "
+                    aria-label="Add footnote"
+                    @mousedown.prevent
+                    @click="add()"
+                >
+                    +
+                </button>
+                <button
+                    :disabled="!active || !notes.includes(active.note)"
+                    aria-label="Remove footnote"
+                    @click="active && remove(active.note, active)"
+                >
+                    −
+                </button>
+            </template>
+            <button
+                aria-label="Annotate prayer"
+                :aria-pressed="editing"
+                @click="toggle"
             >
-                <path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M4 22h16" />
-            </svg>
-        </button>
-        <small v-if="editing"
+                <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                >
+                    <path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M4 22h16" />
+                </svg>
+            </button>
+        </div>
+        <small
+            v-if="editing"
+            class="annotation-hint"
             >{{ linking ? 'Linking to an existing note. ' : '' }}{{ hint }}
             <button
                 v-if="linking"
@@ -479,8 +480,7 @@ function jump(item: Reference) {
             >
                 Cancel
             </button>
-            {{ publicMessage }}</small
-        >
+        </small>
     </div>
     <Teleport
         v-if="cursor && editing"
@@ -505,7 +505,7 @@ function jump(item: Reference) {
         {{ tooltip.number }}. {{ tooltip.note.body || 'Empty note' }}
     </div>
     <section
-        v-if="loggedIn && (editing || linked.size || orphans.length || status)"
+        v-if="loggedIn"
         class="annotation-notes"
     >
         <div class="notes-heading">
@@ -536,6 +536,20 @@ function jump(item: Reference) {
             </button>
         </div>
         <template v-if="open">
+            <label class="public-annotations">
+                <input
+                    v-model="showPublic"
+                    role="switch"
+                    type="checkbox"
+                    @change="togglePublic"
+                />
+                Show public annotations
+            </label>
+            <small
+                v-if="publicMessage"
+                role="status"
+                >{{ publicMessage }}</small
+            >
             <template
                 v-for="(group, i) in sections"
                 :key="i"
@@ -781,28 +795,97 @@ function jump(item: Reference) {
     }
 }
 .annotation-tools {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin: 1rem 0;
+    justify-self: end;
+    max-width: 100%;
+    text-align: right;
+    pointer-events: none;
     &.expanded {
         position: sticky;
         top: 7rem;
         z-index: 4;
+    }
+    & .annotation-bar {
+        display: flex;
+        width: fit-content;
+        margin-left: auto;
+        pointer-events: auto;
         background: var(--color-surface);
-        padding: 0.7rem;
+        border: 1px solid var(--color-border);
         border-radius: 1rem;
-        box-shadow: 0 3px 14px #0001;
+        padding: 0.3rem;
+        & button {
+            display: grid;
+            place-items: center;
+            border: 0;
+            background: transparent;
+            font-size: 2rem;
+            line-height: 1;
+        }
     }
-    & small {
-        width: 100%;
-        text-align: right;
+    & .annotation-hint {
+        display: block;
+        margin-top: 0.5rem;
+        font-size: 1.35rem;
+        color: var(--color-text-muted);
+        background: var(--color-bg);
+        padding: 0.2rem 0.5rem;
+        border-radius: 0.4rem;
+        overflow-wrap: anywhere;
+        & button {
+            pointer-events: auto;
+        }
     }
-    & label {
-        margin-right: auto;
-        font-size: 1.4rem;
+}
+.public-annotations {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    width: fit-content;
+    min-height: 4.4rem;
+    font-size: 1.5rem;
+    & input {
+        appearance: none;
+        cursor: pointer;
+        margin: 0;
+        width: 3.8rem;
+        height: 2.2rem;
+        border-radius: 2rem;
+        background: var(--color-surface-2);
+        border: 1px solid var(--color-border-2);
+        display: grid;
+        align-items: center;
+        padding-inline: 0.3rem;
+        box-sizing: border-box;
+        &::before {
+            content: '';
+            width: 1.4rem;
+            height: 1.4rem;
+            background: var(--color-text);
+            border-radius: 50%;
+        }
+        &:checked {
+            background: var(--note-ink);
+            border-color: var(--note-ink);
+            &::before {
+                transform: translateX(1.6rem);
+                background: var(--color-surface);
+            }
+        }
+        &:focus-visible {
+            outline: 2px solid var(--note-ink);
+            outline-offset: 3px;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            &::before {
+                transition: transform 150ms ease;
+            }
+        }
+        @media (forced-colors: active) {
+            appearance: auto;
+            &::before {
+                display: none;
+            }
+        }
     }
 }
 [data-annotating] [data-passage] {
@@ -819,18 +902,19 @@ function jump(item: Reference) {
     padding: 0 0.13em;
     border: 0;
     background: none;
-    color: inherit;
+    color: var(--color-text-muted);
     cursor: pointer;
     font-size: 0.62em;
     vertical-align: super;
     line-height: 1.3;
-    font-weight: bold;
+    font-weight: 500;
     user-select: none;
     &::before {
         content: '[' attr(data-reference) ']';
     }
     &:hover,
     &:focus {
+        color: var(--color-text);
         text-decoration: underline;
     }
 }

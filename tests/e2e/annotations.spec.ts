@@ -12,7 +12,24 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     await page.goto('/prayer/' + prayer.id);
     await waitForHydration(page);
     const edit = page.getByLabel('Annotate prayer');
+    const section = page.getByRole('button', {
+        name: 'Annotations',
+        exact: true,
+    });
+    await expect(section).toHaveAttribute('aria-expanded', 'false');
+    await section.click();
+    const publicSwitch = page.locator('.annotation-notes').getByRole('switch', {
+        name: 'Show public annotations',
+    });
+    await expect(publicSwitch).not.toBeChecked();
+    await publicSwitch.click();
+    await expect(publicSwitch).toBeChecked();
+    await publicSwitch.press('Space');
+    await expect(publicSwitch).not.toBeChecked();
+    await section.click();
     await edit.click();
+    await expect(page.locator('.annotation-bar button')).toHaveCount(3);
+    await expect(section).toHaveAttribute('aria-expanded', 'false');
     const text = page.locator('[data-passage]').first();
     await text.click({
         position: {
@@ -50,6 +67,8 @@ test('links, publishes and detaches a prayer note', async function ({ page, cont
     await expect(page.locator('.annotation-notes small').first()).toHaveText('Saved');
     await page.reload();
     await waitForHydration(page);
+    await expect(section).toHaveAttribute('aria-expanded', 'false');
+    await section.click();
     await expect(visibility).toHaveText('Public');
     await visibility.click();
     await page

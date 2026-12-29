@@ -88,7 +88,8 @@ form {
     color: var(--danger);
 }
 
-.logo {
+a.logo,
+a.logo:visited {
     color: white;
     display: inline-grid;
     width: max-content;
