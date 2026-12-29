@@ -1149,7 +1149,7 @@ async function onRestart() {
     .prayer-section .formatted-prayer,
     .prayer-section p,
     .day-content p {
-        max-width: 68rem;
+        /* max-width: 68rem; */
         color: var(--color-text);
         font-size: 2.4rem;
         line-height: 1.62;
