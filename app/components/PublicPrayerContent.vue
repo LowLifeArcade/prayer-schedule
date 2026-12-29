@@ -191,6 +191,12 @@ const dayNumbers = computed(() => Array.from({ length: props.totalDays }, (_, in
     line-height: 1.62;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+
+    @supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
+        font: -apple-system-body;
+        font-family: inherit;
+        line-height: 1.62;
+    }
 }
 
 .public-prayer-content__day-body {

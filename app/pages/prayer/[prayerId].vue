@@ -1182,11 +1182,21 @@ async function onRestart() {
     .prayer-section .formatted-prayer,
     .prayer-section p,
     .day-content p {
-        /* max-width: 68rem; */
+        overflow-wrap: anywhere;
         color: var(--color-text);
         font-size: 2.4rem;
         line-height: 1.62;
         white-space: pre-wrap;
+
+        @media (width < 560px) {
+            font-size: 2rem;
+        }
+
+        @supports (-webkit-touch-callout: none) and (font: -apple-system-body) {
+            font: -apple-system-body;
+            font-family: inherit;
+            line-height: 1.62;
+        }
     }
 
     .prayer-content p.dynamic {
@@ -1375,13 +1385,6 @@ async function onRestart() {
 
         .section-title {
             font-size: 2.8rem;
-        }
-
-        .prayer-body,
-        .prayer-section .formatted-prayer,
-        .prayer-content p,
-        .day-content p {
-            font-size: 2rem;
         }
 
         .actions {
