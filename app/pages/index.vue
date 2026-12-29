@@ -42,54 +42,108 @@
                 </button>
             </div>
             <div
-                v-if="loggedIn && dailyPrayers.length"
-                class="prayer-chips"
-                role="group"
-                aria-label="Prayer shortcuts"
+                v-if="loggedIn && (displayedPrayers.length || filters.length)"
+                class="prayer-toolbar"
             >
-                <button
-                    v-if="bookmarkedPrayer && bookmark"
-                    type="button"
-                    :title="bookmarkedPrayer.title"
-                    @click="onPrayerClick(bookmark.id, bookmark.day)"
+                <div
+                    class="prayer-chips"
+                    role="group"
+                    aria-label="Prayer shortcuts"
                 >
-                    <svg
-                        aria-hidden="true"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
+                    <button
+                        v-if="bookmarkedPrayer && bookmark"
+                        type="button"
+                        :title="bookmarkedPrayer.title"
+                        @click="onPrayerClick(bookmark.id, bookmark.day)"
                     >
-                        <path d="M6 3h12v18l-6-4-6 4z" />
-                    </svg>
-                    Go to bookmark
-                </button>
-                <button
-                    v-else-if="nextPrayer"
-                    type="button"
-                    :title="nextPrayer.title"
-                    @click="onPrayerClick(nextPrayer.id, nextPrayer.currentDayNumber || 1)"
+                        <svg
+                            aria-hidden="true"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                        >
+                            <path d="M6 3h12v18l-6-4-6 4z" />
+                        </svg>
+                        Go to bookmark
+                    </button>
+                    <button
+                        v-else-if="nextPrayer"
+                        type="button"
+                        :title="nextPrayer.title"
+                        @click="onPrayerClick(nextPrayer.id, nextPrayer.currentDayNumber || 1)"
+                    >
+                        {{ continuation ? 'Continue praying' : 'Begin praying' }}
+                        <span aria-hidden="true">→</span>
+                    </button>
+                    <span v-else-if="dailyPrayers.length" role="status">
+                        <span aria-hidden="true">✓</span>
+                        All prayers prayed today
+                    </span>
+                    <button v-if="previousDate" type="button" :aria-pressed="previousOnly" @click="previousOnly = !previousOnly">
+                        Previously prayed · {{ previousDate }}
+                    </button>
+                    <span v-for="filter in filters" :key="filter.id" class="saved-chip">
+                        <button type="button" :aria-pressed="activeFilter?.id === filter.id"
+                            @click="activeId = activeId === filter.id ? '' : filter.id">{{ filter.name }}</button>
+                        <button type="button" :aria-label="'Edit filter ' + filter.name" @click="editFilter(filter)">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4" />
+                            </svg>
+                        </button>
+                    </span>
+                    <button type="button" aria-label="Create filter" title="Create filter" @click="editFilter(null)">
+                        <SvgPlus size="18" aria-hidden="true" />
+                    </button>
+                    <button v-if="filterError" type="button" @click="retryFilters()">Retry loading filters</button>
+                </div>
+                <div
+                    class="view-switch"
+                    role="group"
+                    aria-label="Prayer layout"
                 >
-                    {{ continuation ? 'Continue praying' : 'Begin praying' }}
-                    <span aria-hidden="true">→</span>
-                </button>
-                <span v-else role="status">
-                    <span aria-hidden="true">✓</span>
-                    All prayers prayed today
-                </span>
-                <button v-if="previousDate" type="button" :aria-pressed="previousOnly" @click="previousOnly = !previousOnly">
-                    Previously prayed · {{ previousDate }}
-                </button>
+                    <button
+                        type="button"
+                        aria-label="Grid view"
+                        title="Grid view"
+                        :aria-pressed="!listView"
+                        @click="listView = false"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                        >
+                            <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        aria-label="List view"
+                        title="List view"
+                        :aria-pressed="listView"
+                        @click="listView = true"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                        >
+                            <path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13" />
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
+        <PrayerFilterEditor v-if="editing && loggedIn" :filter="editing.filter" :prayers="displayedPrayers"
+            @close="editing = null" @saved="applySavedFilter" @removed="removeFilter" />
         <HomeGuestView v-if="!loggedIn" />
         <PrayerList
             v-show="loggedIn && !showAddPrayerForm"
             v-model="filteredPrayers"
+            :list-view="listView"
             v-model:open-menu-id="openMenuId"
             :active-prayer-transition-id="activePrayerTransitionId"
             :search-query="searchQuery"
-            :previous-only="previousOnly && Boolean(previousDate)"
+            :filtered="Boolean(activeFilter) || (previousOnly && Boolean(previousDate))"
             @tags-saved="refresh()"
             :bookmark="bookmark"
             @toggle-bookmark="onToggleBookmark"
@@ -134,7 +188,44 @@ import { filterPrayers } from '~~/shared/prayer/search';
 import { getPrayerBookmark, orderedPrayers } from '~~/shared/prayer/navigation';
 import type { PrayerSummary } from '~~/shared/prayer';
 
-const { loggedIn } = useUserSession();
+import { matchesFilter, type PrayerFilter } from '~~/shared/prayer/filters';
+
+const { loggedIn, user } = useUserSession();
+const { data: filters, error: filterError, refresh: retryFilters } = await usePrayerFilters();
+const activeId = useState('active-prayer-filter', () => '');
+const activeFilter = computed(() => filters.value.find(item => item.id === activeId.value));
+const editing = ref<{ filter: PrayerFilter | null } | null>(null);
+
+function editFilter(filter: PrayerFilter | null) {
+    editing.value = {
+        filter,
+    };
+}
+
+function applySavedFilter(filter: PrayerFilter) {
+    const index = filters.value.findIndex(item => item.id === filter.id);
+    const updated = [...filters.value];
+    updated[index < 0 ? updated.length : index] = filter;
+    filters.value = updated;
+    activeId.value = filter.id;
+    nextTick(() => document.querySelector('.saved-chip [aria-pressed="true"]')?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+    }));
+}
+
+function removeFilter(id: string) {
+    filters.value = filters.value.filter(item => item.id !== id);
+    if (activeId.value === id) {
+        activeId.value = '';
+    }
+}
+
+watch(() => user.value?.uid, () => {
+    editing.value = null;
+    activeId.value = '';
+});
+
 const router = useRouter();
 const { ocrStatus, clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePrayerImageTools();
 const { activePrayerTransitionId, prefetchPrayerDetail, prefetchPrayerDetails, toPrayerTransitionName } = usePrayerDetailCache();
@@ -156,13 +247,20 @@ watch(previousDate, (date) => {
     }
 });
 
-const visibleBatch = computed(() => previousOnly.value && previousDate.value
-    ? displayedPrayers.value.filter(item => item.previousDate)
-    : displayedPrayers.value);
+const visibleBatch = computed(() => {
+    const filter = activeFilter.value;
+    return displayedPrayers.value.filter(item =>
+        (!previousOnly.value || !previousDate.value || item.previousDate) && (!filter || matchesFilter(item, filter))
+    );
+});
 const dailyPrayers = computed(() => orderedPrayers(visibleBatch.value));
 const bookmarkedPrayer = computed(() => dailyPrayers.value.find((item) => item.id === bookmark.value?.id));
 const continuation = computed(() => getPrayerBookmark(dailyPrayers.value));
 const nextPrayer = computed(() => continuation.value ?? dailyPrayers.value.find((item) => !item.isPrayed));
+const listView = useCookie<boolean>('prayer-list-view', {
+    default: () => false,
+    maxAge: 31536000,
+});
 const searchQuery = ref('');
 
 function sortPrayers(items: PrayerSummary[] = []) {
@@ -174,7 +272,7 @@ const filteredPrayers = computed({
         return filterPrayers(visibleBatch.value, searchQuery.value);
     },
     set(items: PrayerSummary[]) {
-        if (!(previousOnly.value && previousDate.value) && !searchQuery.value.trim()) {
+        if (!activeFilter.value && !(previousOnly.value && previousDate.value) && !searchQuery.value.trim()) {
             displayedPrayers.value = items;
         }
     },

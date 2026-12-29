@@ -14,6 +14,7 @@
                     <ProfileTags :tags="profile.tags" />
                 </section>
             </template>
+            <ProfileFilters v-if="user?.uid === route.params.uid" />
             <footer v-if="user?.uid === route.params.uid">
                 <NuxtLink to="/profile/edit">Edit profile</NuxtLink>
                 <button type="button" @click="copyLink">{{ copied ? 'Link copied' : 'Copy profile link' }}</button>

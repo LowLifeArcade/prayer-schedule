@@ -1,12 +1,24 @@
 <template>
 <div
     class="prayer-list-shell"
+    :data-tags="showTags"
 >
+    <div
+        v-if="listView && displayedPrayers.length"
+        class="prayer-columns"
+    >
+        <span>Prayer</span>
+        <span class="row-author">Author</span>
+        <span class="row-day">Day / variant</span>
+        <span v-if="showTags" class="row-tags">Tags</span>
+        <span class="row-status">Today</span>
+    </div>
     <VueDraggable
         v-model="displayedPrayers"
         class="prayers"
+        :data-view="listView ? 'list' : 'grid'"
         draggable=".prayer-item"
-        :disabled="previousOnly || Boolean(searchQuery.trim())"
+        :disabled="filtered || Boolean(searchQuery.trim())"
         :delay="250"
         :delay-on-touch-only="true"
         :touch-start-threshold="8"
@@ -37,7 +49,7 @@
                     Draft
                 </button>
                 <span
-                    v-if="item.isPrayed"
+                    v-if="item.isPrayed && !listView"
                     class="prayed-badge"
                     aria-label="Prayed"
                     title="Prayed"
@@ -56,8 +68,22 @@
                         <path d="M2 1h12v18l-6-4-6 4z" />
                     </svg>
                 </button>
+                <template v-if="listView">
+                    <span class="row-author">{{ item.author || '—' }}</span>
+                    <span
+                        v-if="!item.isDraft"
+                        class="row-status"
+                        :data-prayed="item.isPrayed"
+                    >
+                        {{ item.isPrayed ? '✓ Prayed' : 'Not prayed' }}
+                    </span>
+                    <span
+                        v-if="item.isDraft || item.totalDays <= 1"
+                        class="row-day"
+                    >—</span>
+                </template>
                 <img
-                    v-if="item.currentDayImageUrl"
+                    v-if="!listView && item.currentDayImageUrl"
                     class="prayer-image"
                     :src="item.currentDayImageUrl"
                     :alt="item.title"
@@ -65,10 +91,10 @@
                 />
                 <div
                     class="title"
-                    :class="{ 'title-hidden': !item.isDraft && item.showTitleInThumbnail === false }"
+                    :class="{ 'title-hidden': !listView && !item.isDraft && item.showTitleInThumbnail === false }"
                 >
                     <h3
-                        v-if="item.isDraft || item.showTitleInThumbnail !== false"
+                        v-if="listView || item.isDraft || item.showTitleInThumbnail !== false"
                         @click="onPrayerClick(item.id, item.currentDayNumber)"
                     >
                         {{ item.title || 'Untitled prayer' }}
@@ -154,7 +180,7 @@
                     </span>
                 </div>
                 <div
-                    v-if="item.showPreview || (item.showDescription && item.description)"
+                    v-if="!listView && (item.showPreview || (item.showDescription && item.description))"
                     class="tile-preview"
                     @click="onPrayerClick(item.id, item.currentDayNumber)"
                 >
@@ -185,14 +211,19 @@
                     </div>
                 </div>
                 <PrayerTags :tags="item.tags" />
+                <span
+                    v-if="listView && showTags && !item.tags?.length"
+                    class="row-tags"
+                >—</span>
             </div>
         </li>
         <li
-            v-if="searchQuery.trim() && displayedPrayers.length === 0"
+            v-if="(filtered || searchQuery.trim()) && displayedPrayers.length === 0"
             class="search-empty"
             aria-live="polite"
         >
-            No prayers match “{{ searchQuery }}”.
+            <template v-if="searchQuery.trim()">No prayers match “{{ searchQuery }}”.</template>
+            <template v-else>No prayers match the selected filters.</template>
         </li>
         <li class="add-prayer-slot">
             <button class="add-prayer" type="button" @click="emit('add')">
@@ -288,10 +319,12 @@ const { activePrayerTransitionId, actions, bookmark, searchQuery } = defineProps
     activePrayerTransitionId?: string | null;
     actions: PrayerListActions;
     bookmark?: { id: string; day: number } | null;
-    previousOnly?: boolean;
+    filtered?: boolean;
+    listView?: boolean;
     searchQuery: string;
 }>();
 const emit = defineEmits<{ tagsSaved: []; add: []; toggleBookmark: [item: PrayerSummary] }>();
+const showTags = useTagVisibility();
 const displayedPrayers = defineModel<PrayerSummary[]>({ required: true });
 const openMenuId = defineModel<string | null>('openMenuId', { default: null });
 const {
@@ -384,7 +417,19 @@ onBeforeUnmount(function clearReturn() {
     }
 }
 
-.prayer-item[data-returning] .prayer {
+[data-view='list'] .prayer-item[data-returning] .prayer {
+    animation: return-to-row 3s ease-out;
+}
+
+@keyframes return-to-row {
+    0%,
+    55% {
+        background-color: color-mix(in srgb, var(--color-text) 9%, var(--color-surface));
+        box-shadow: inset 3px 0 var(--color-text-muted);
+    }
+}
+
+[data-view='grid'] .prayer-item[data-returning] .prayer {
     outline: 2px solid currentColor;
     outline-offset: 3px;
 }

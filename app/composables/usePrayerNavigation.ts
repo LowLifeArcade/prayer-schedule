@@ -1,3 +1,4 @@
+import { matchesFilter } from '~~/shared/prayer/filters';
 import { nextUnprayed, orderedPrayers } from '~~/shared/prayer/navigation';
 import type { PrayerSummary } from '~~/shared/prayer';
 
@@ -15,8 +16,14 @@ export function usePrayerNavigation(prayerId: string) {
     });
 
     const previousOnly = useState('previous-prayers-only', () => false);
+    const { data: filters } = usePrayerFilters();
+    const activeId = useState('active-prayer-filter', () => '');
     const readerPrayers = computed(() => {
-        const items = loggedIn.value ? orderedPrayers(prayers.value ?? []) : [];
+        const all = loggedIn.value ? orderedPrayers(prayers.value ?? []) : [];
+        const filter = filters.value.find(item => item.id === activeId.value);
+        const items = filter && all.some(item => item.id === prayerId && matchesFilter(item, filter))
+            ? all.filter(item => matchesFilter(item, filter))
+            : all;
         if (previousOnly.value && items.some(item => item.id === prayerId && item.previousDate)) {
             return items.filter(item => item.previousDate);
         }

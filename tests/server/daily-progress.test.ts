@@ -1,3 +1,4 @@
+import { deleteFilter, listFilters, saveFilter } from '../../server/repositories/prayer-filters';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -115,4 +116,29 @@ it('preserves past counts and novena progress across the cutoff and same-day und
     } finally {
         sql.close();
     }
+});
+
+it('isolates saved filters by account even when IDs coincide', async () => {
+    const { db, sql } = setup();
+    sql.exec("INSERT INTO users(uid, email) VALUES ('other', 'other@example.invalid')");
+    const filter = {
+        id: crypto.randomUUID(),
+        name: 'Morning',
+        author: '',
+        century: null,
+        tags: ['morning'],
+    };
+    await saveFilter(db, 'owner', filter);
+    expect(await listFilters(db, 'other')).toEqual([]);
+    await saveFilter(db, 'other', filter);
+    const edited = {
+        ...filter,
+        name: 'Morning prayers',
+    };
+    await saveFilter(db, 'owner', edited);
+    expect(await listFilters(db, 'owner')).toEqual([edited]);
+    await deleteFilter(db, 'owner', filter.id);
+    expect(await listFilters(db, 'owner')).toEqual([]);
+    expect(await listFilters(db, 'other')).toEqual([filter]);
+    sql.close();
 });
