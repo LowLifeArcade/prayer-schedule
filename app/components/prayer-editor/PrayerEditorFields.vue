@@ -74,9 +74,10 @@
                     type="text"
                     placeholder="Optional image title"
                 />
-                <textarea
+                <PrayerTextEditor
                     v-if="block.type === 'static'"
                     v-model="block.body"
+                    v-model:markdown="block.markdown"
                     placeholder="Prayer text"
                 />
                 <div
@@ -215,9 +216,10 @@
                         label="Show section name"
                         role="checkbox"
                     />
-                    <textarea
+                    <PrayerTextEditor
                         v-if="block.type === 'static'"
                         v-model="block.body"
+                        v-model:markdown="block.markdown"
                         :placeholder="`This content appears every ${unit}`"
                     />
                     <div
@@ -330,8 +332,9 @@
                             type="text"
                             placeholder="Optional section title"
                         />
-                        <textarea
+                        <PrayerTextEditor
                             v-model="getDynamicDay(block, day.dayNumber).body"
+                            v-model:markdown="getDynamicDay(block, day.dayNumber).markdown"
                             :placeholder="`Content for this ${unit}`"
                         />
                         <label
@@ -423,7 +426,7 @@ const {
         margin-bottom: 1rem;
     }
 
-    textarea {
+    :deep(textarea) {
         field-sizing: content;
         min-height: 50rem;
         resize: none;
@@ -640,8 +643,8 @@ const {
             text-underline-offset: 0.3rem;
         }
 
-        .content-block textarea,
-        .day-detail textarea {
+        .content-block :deep(textarea),
+        .day-detail :deep(textarea) {
             min-height: 12rem;
         }
 

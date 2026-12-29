@@ -172,7 +172,11 @@
                             :src="block.imageUrl"
                             :alt="block.alt || block.title || data.title"
                         />
-                        <p v-if="block.body">{{ block.body }}</p>
+                        <PrayerText
+                            v-if="block.body"
+                            :body="block.body"
+                            :markdown="block.markdown"
+                        />
                     </section>
                 </div>
                 <p
@@ -571,43 +575,8 @@ function searchPrayerText(query) {
         return;
     }
 
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-            if (!node.textContent?.trim() || node.parentElement?.closest('button, a, input, textarea, select, nav, .prayer-byline, .prayer-completion, .actions')) {
-                return NodeFilter.FILTER_REJECT;
-            }
-
-            return NodeFilter.FILTER_ACCEPT;
-        },
-    });
-    let textNode = walker.nextNode();
-    const matches = [];
-    const matchedElements = new Set();
-
-    while (textNode) {
-        const text = textNode.textContent || '';
-        const normalizedText = text.toLocaleLowerCase();
-        let searchFrom = 0;
-        let matchIndex = normalizedText.indexOf(normalizedQuery, searchFrom);
-
-        while (matchIndex >= 0) {
-            const range = document.createRange();
-            range.setStart(textNode, matchIndex);
-            range.setEnd(textNode, matchIndex + normalizedQuery.length);
-            const matchElement = textNode.parentElement?.closest('p, h1, h2, h3, h4, li, blockquote') || textNode.parentElement;
-
-            matches.push({ range, element: matchElement });
-            if (matchElement) {
-                matchedElements.add(matchElement);
-            }
-
-            searchFrom = matchIndex + Math.max(normalizedQuery.length, 1);
-            matchIndex = normalizedText.indexOf(normalizedQuery, searchFrom);
-        }
-
-        textNode = walker.nextNode();
-    }
+    const matches = findPrayerMatches(root, query);
+    const matchedElements = new Set(matches.map((match) => match.element));
 
     prayerSearchMatches.value = matches;
     prayerSearchElements.value = [...matchedElements];
@@ -1177,6 +1146,7 @@ async function onRestart() {
     }
 
     .prayer-body,
+    .prayer-section .formatted-prayer,
     .prayer-section p,
     .day-content p {
         max-width: 68rem;
@@ -1354,6 +1324,7 @@ async function onRestart() {
         }
 
         .prayer-body,
+        .prayer-section .formatted-prayer,
         .prayer-content p,
         .day-content p {
             font-size: 2rem;

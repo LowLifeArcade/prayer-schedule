@@ -64,7 +64,11 @@
                         :src="block.imageUrl"
                         :alt="block.alt || block.title || title"
                     />
-                    <p v-if="block.body">{{ block.body }}</p>
+                    <PrayerText
+                        v-if="block.body"
+                        :body="block.body"
+                        :markdown="block.markdown"
+                    />
                 </section>
             </div>
             <p
@@ -178,6 +182,7 @@ const dayNumbers = computed(() => Array.from({ length: props.totalDays }, (_, in
 }
 
 .public-prayer-content__body,
+.public-prayer-content__block .formatted-prayer,
 .public-prayer-content__block p,
 .public-prayer-content__day-body p {
     margin: 0;

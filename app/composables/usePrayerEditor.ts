@@ -3,14 +3,29 @@ import type { PrayerEditorContentBlock, PrayerEditorDay, PrayerEditorLoadInput, 
 
 type ContentBlockType = PrayerEditorContentBlock['type'];
 
+function createDynamicDay(dayNumber: number) {
+    return {
+        dayNumber,
+        title: '',
+        body: '',
+        markdown: true,
+    };
+}
+
 export function createDynamicDays(dayCount: number) {
-    return Array.from({ length: dayCount }, (_, index) => ({ dayNumber: index + 1, title: '', body: '' }));
+    return Array.from(
+        {
+            length: dayCount,
+        },
+        (_, index) => createDynamicDay(index + 1),
+    );
 }
 
 export function createEditorContentBlock(type: ContentBlockType = 'static', dayCount = 2): PrayerEditorContentBlock {
     return {
         id: `${Date.now()}-${Math.random()}`,
         type,
+        markdown: true,
         name: '',
         showSectionName: false,
         title: '',
@@ -56,7 +71,11 @@ export function syncPrayerEditorDays(prayer: PrayerEditorState) {
             return;
         }
 
-        while (block.days.length < dayCount) block.days.push({ dayNumber: block.days.length + 1, title: '', body: '' });
+        while (block.days.length < dayCount) {
+            block.days.push(createDynamicDay(block.days.length + 1));
+        }
+
+
         block.days.splice(dayCount);
         block.days.forEach((day, index) => (day.dayNumber = index + 1));
     });
@@ -74,7 +93,13 @@ export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
                 return { id: block.id, type: block.type, title: block.title, imageUrl: block.imageUrl, alt: block.alt };
             }
 
-            return { id: block.id, type: block.type, title: block.title, body: block.body };
+            return {
+                id: block.id,
+                type: block.type,
+                title: block.title,
+                body: block.body,
+                markdown: block.markdown,
+            };
         });
 }
 
@@ -164,6 +189,7 @@ export function usePrayerEditor() {
                         dayNumber: day.dayNumber || index + 1,
                         title: day.title,
                         body: day.body,
+                        markdown: Boolean(day.markdown),
                     }));
                 } else {
                     editorBlock.title = block.title;
@@ -172,6 +198,7 @@ export function usePrayerEditor() {
                         editorBlock.alt = block.alt;
                     } else {
                         editorBlock.body = block.body;
+                        editorBlock.markdown = Boolean(block.markdown);
                     }
                 }
 
@@ -183,6 +210,7 @@ export function usePrayerEditor() {
             prayer.contentBlocks = [block];
         } else {
             const block = createEditorContentBlock('static', dayCount);
+            block.markdown = false;
             block.body = value.body || value.editBody || '';
             prayer.contentBlocks = [block];
         }
@@ -268,7 +296,7 @@ export function usePrayerEditor() {
     function getDynamicDay(block: PrayerEditorContentBlock, dayNumber: number) {
         let day = block.days.find((item) => item.dayNumber === dayNumber);
         if (!day) {
-            day = { dayNumber, title: '', body: '' };
+            day = createDynamicDay(dayNumber);
             block.days.push(day);
             block.days.sort((a, b) => a.dayNumber - b.dayNumber);
         }
@@ -384,6 +412,7 @@ export function usePrayerEditor() {
 
                 const replacement = createEditorContentBlock('static', prayer.dayCount);
                 replacement.title = block.name || block.title;
+                replacement.markdown = block.days[0]?.markdown;
                 replacement.body = block.days[0]?.body || '';
                 return replacement;
             });

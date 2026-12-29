@@ -4,12 +4,14 @@ export type PrayerVisibility = 'private' | 'public';
 export type PrayerContentMode = 'static' | 'dynamic';
 
 export interface PrayerDynamicContentDay {
+    markdown?: boolean;
     dayNumber: number;
     title: string;
     body: string;
 }
 
 export interface PrayerStaticContentBlock {
+    markdown?: boolean;
     id: string;
     type: 'static';
     title: string;
@@ -81,6 +83,7 @@ export interface PrayerEditorDay {
 }
 
 export interface PrayerEditorContentBlock {
+    markdown?: boolean;
     id: string;
     type: PrayerContentBlock['type'];
     name: string;
@@ -117,6 +120,7 @@ export interface PrayerEditorLoadInput extends Partial<PrayerMetadata> {
 }
 
 export interface SelectedPrayerContentBlock {
+    markdown?: boolean;
     id: string;
     type: PrayerContentBlock['type'];
     title: string;

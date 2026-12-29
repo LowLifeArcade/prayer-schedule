@@ -152,9 +152,12 @@
                         </div>
                     </span>
                 </div>
-                <p @click="onPrayerClick(item.id, item.currentDayNumber)">
-                    {{ item.currentDayPreview || item.preview }}
-                </p>
+                <div
+                    class="tile-preview"
+                    @click="onPrayerClick(item.id, item.currentDayNumber)"
+                >
+                    <p>{{ previewText(item) }}</p>
+                </div>
                 <div
                     v-if="!item.isDraft && item.totalDays > 1"
                     class="day-picker"
@@ -201,6 +204,11 @@
 <script setup lang="ts">
 import { VueDraggable } from 'vue-draggable-plus';
 import { variantLabel, type PrayerSummary } from '~~/shared/prayer';
+
+function previewText(item: PrayerSummary) {
+    const text = item.currentDayPreview || item.preview || '';
+    return text.trim().replace(/[\r\n]\s*/g, '\n');
+}
 
 interface PrayerListActions {
     onMoved: (event: { data?: { id?: string }; newIndex?: number }) => void | Promise<void>;

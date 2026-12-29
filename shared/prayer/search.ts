@@ -1,3 +1,4 @@
+import { readableBody } from './markdown';
 import type { PrayerContentBlock, PrayerSummary } from './types';
 
 export function prayerSearchText(
@@ -6,20 +7,20 @@ export function prayerSearchText(
     days: { title: string | null; body: string }[],
 ) {
     if (!blocks.length) {
-        return [body, ...days.flatMap(day => [day.title, day.body])].filter(Boolean).join('\n');
+        return [body, ...days.flatMap(day => [day.title, readableBody(day)])].filter(Boolean).join('\n');
     }
 
     return blocks
         .flatMap(function blockText(block) {
             if (block.type === 'dynamic') {
-                return [block.showSectionName === false ? '' : block.name, ...block.days.flatMap(day => [day.title, day.body])];
+                return [block.showSectionName === false ? '' : block.name, ...block.days.flatMap(day => [day.title, readableBody(day)])];
             }
 
             if (block.type === 'image') {
                 return [block.title, block.alt];
             }
 
-            return [block.title, block.body];
+            return [block.title, readableBody(block)];
         })
         .filter(Boolean)
         .join('\n');

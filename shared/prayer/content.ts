@@ -1,3 +1,4 @@
+import { readableBody } from './markdown';
 import { isPrayerContentEnvelope, isRecord } from './guards';
 import type {
     PrayerContentBlock,
@@ -10,6 +11,19 @@ function text(value: unknown): string {
     return typeof value === 'string' ? value.trim() : '';
 }
 
+function bodyFields(value: Record<string, unknown>) {
+    if (value.markdown === true && typeof value.body === 'string') {
+        return {
+            markdown: true,
+            body: value.body.trim() ? value.body : '',
+        };
+    }
+
+    return {
+        body: text(value.body),
+    };
+}
+
 function normalizeDynamicDays(value: unknown): PrayerDynamicContentDay[] {
     if (!Array.isArray(value)) {
         return [];
@@ -20,7 +34,7 @@ function normalizeDynamicDays(value: unknown): PrayerDynamicContentDay[] {
         .map((day, index) => ({
             dayNumber: Number(day.dayNumber || index + 1),
             title: text(day.title),
-            body: text(day.body),
+            ...bodyFields(day),
         }))
         .sort((a, b) => a.dayNumber - b.dayNumber);
 }
@@ -62,7 +76,7 @@ export function normalizeContentBlocks(value: unknown, keepIncomplete = false): 
             id,
             type: 'static',
             title: text(candidate.title),
-            body: text(candidate.body),
+            ...bodyFields(candidate),
         };
         return keepIncomplete || block.title || block.body ? [block] : [];
     });
@@ -103,14 +117,14 @@ export function renderContentBlocks(blocks: PrayerContentBlock[], dayNumber: num
                     return '';
                 }
 
-                return [block.showSectionName === false ? '' : block.name, day.title, day.body].filter(Boolean).join('\n');
+                return [block.showSectionName === false ? '' : block.name, day.title, readableBody(day)].filter(Boolean).join('\n');
             }
 
             if (block.type === 'image') {
                 return block.title || block.alt;
             }
 
-            return [block.title, block.body].filter(Boolean).join('\n');
+            return [block.title, readableBody(block)].filter(Boolean).join('\n');
         })
         .filter(Boolean)
         .join('\n\n');
@@ -120,7 +134,16 @@ export function renderSelectedBlocks(blocks: PrayerContentBlock[], dayNumber: nu
     return blocks.flatMap((block): SelectedPrayerContentBlock[] => {
         if (block.type === 'dynamic') {
             const day = block.days.find((item) => item.dayNumber === dayNumber);
-            const selected = { id: block.id, type: block.type, name: block.showSectionName === false ? '' : block.name, title: day?.title || '', body: day?.body || '' };
+            const selected = {
+                id: block.id,
+                type: block.type,
+                name: block.showSectionName === false ? '' : block.name,
+                title: day?.title || '',
+                body: day?.body || '',
+                ...(day?.markdown ? {
+                    markdown: true,
+                } : {}),
+            };
             return selected.title || selected.body ? [selected] : [];
         }
 
