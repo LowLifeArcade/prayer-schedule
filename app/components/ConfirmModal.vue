@@ -10,12 +10,14 @@
                 role="dialog"
                 aria-modal="true"
                 :aria-labelledby="titleId"
+                @keydown.esc.stop="$emit('cancel')"
             >
                 <h2 :id="titleId">{{ title }}</h2>
-                <p>{{ message }}</p>
+                <p><slot>{{ message }}</slot></p>
                 <div class="confirm-actions">
                     <button
                         type="button"
+                        ref="cancelButton"
                         class="confirm-secondary"
                         @click="$emit('cancel')"
                     >
@@ -61,6 +63,11 @@ const props = defineProps({
 defineEmits(['confirm', 'cancel']);
 
 const titleId = useId();
+const cancelButton = ref();
+
+watch(cancelButton, function focusCancel(button) {
+    button?.focus();
+});
 </script>
 
 <style scoped>

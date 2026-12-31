@@ -58,3 +58,34 @@ describe('prayer content', () => {
         expect(getFirstContentImageUrl([], '<img src="https://example.com/mary.webp">')).toBe('https://example.com/mary.webp');
     });
 });
+
+it('preserves image title references while hiding the heading and keeps older titles visible', () => {
+    const image = {
+        type: 'image',
+        title: 'Mary',
+        imageUrl: '/mary.jpg',
+        alt: 'Our Lady',
+    };
+    expect(renderSelectedBlocks(normalizeContentBlocks([image]), 1)[0]?.title).toBe('Mary');
+    const blocks = normalizeContentBlocks([
+        {
+            type: 'static',
+            markdown: true,
+            body: 'Begin\n{{image:Mary}}\nAmen',
+        },
+        {
+            ...image,
+            showImageTitle: false,
+        },
+    ]);
+    const saved = parseContentBlocks(serializeContentBlocks(blocks));
+    expect(saved[1]).toMatchObject({
+        title: 'Mary',
+    });
+    expect(renderSelectedBlocks(saved, 1)[1]).toMatchObject({
+        title: '',
+        alt: 'Our Lady',
+        imageUrl: image.imageUrl,
+    });
+    expect(renderContentBlocks(saved, 1)).toBe('Begin\n\nOur Lady\n\nAmen');
+});

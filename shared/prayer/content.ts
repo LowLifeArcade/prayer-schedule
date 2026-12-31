@@ -4,6 +4,7 @@ import type {
     PrayerContentBlock,
     PrayerContentEnvelope,
     PrayerDynamicContentDay,
+    PrayerEditorContentBlock,
     SelectedPrayerContentBlock,
 } from './types';
 
@@ -65,6 +66,7 @@ export function normalizeContentBlocks(value: unknown, keepIncomplete = false): 
             const block: PrayerContentBlock = {
                 id,
                 type: 'image',
+                showImageTitle: candidate.showImageTitle !== false,
                 title: text(candidate.title),
                 imageUrl: text(candidate.imageUrl),
                 alt: text(candidate.alt),
@@ -96,7 +98,11 @@ export function parseContentBlocks(body: unknown, keepIncomplete = false): Praye
 }
 
 export function serializeContentBlocks(blocks: PrayerContentBlock[]): string {
-    const envelope: PrayerContentEnvelope = { kind: 'prayer-content-blocks', version: 1, blocks };
+    const envelope: PrayerContentEnvelope = {
+        kind: 'prayer-content-blocks',
+        version: 1,
+        blocks,
+    };
     return JSON.stringify(envelope);
 }
 
@@ -108,30 +114,173 @@ export function formatPrayerTitle(title: string, dayTitle?: string | null): stri
     return dayTitle?.trim() ? `${title} — ${dayTitle.trim()}` : title;
 }
 
-export function renderContentBlocks(blocks: PrayerContentBlock[], dayNumber: number): string {
-    return blocks
-        .map((block) => {
-            if (block.type === 'dynamic') {
-                const day = block.days.find((item) => item.dayNumber === dayNumber);
-                if (!day?.title && !day?.body) {
-                    return '';
-                }
+type ReferenceTarget = {
+    id: string;
+    type: PrayerContentBlock['type'];
+    title?: string;
+    name?: string;
+};
 
-                return [block.showSectionName === false ? '' : block.name, day.title, readableBody(day)].filter(Boolean).join('\n');
+function referenceLabel(block: ReferenceTarget) {
+    return (block.type === 'image' ? block.title : block.name)?.trim() || '';
+}
+
+export function blockReference(block: ReferenceTarget, sections: ReferenceTarget[]) {
+    const name = referenceLabel(block);
+    const unique = sections.filter((item) => item.type === block.type && referenceLabel(item) === name).length === 1;
+    if (name && unique && !/^#|[{}\r\n]/.test(name)) {
+        return `{{${block.type}:${name}}}`;
+    }
+
+    return `{{${block.type}:#${block.id}}}`;
+}
+
+const placementLine = /^[ \t]*\{\{(dynamic|image):([^{}\r\n]+)\}\}[ \t]*\r?$/gm;
+
+export function renameReferencedBlock(blocks: PrayerEditorContentBlock[], target: PrayerEditorContentBlock, value: string) {
+    const previous = referenceLabel(target);
+    const next = value.trim();
+    if (target.type === 'static' || previous === next) {
+        return;
+    }
+
+    const peers = blocks.filter((block) => block.type === target.type && block.id !== target.id);
+    const previousUnique = !peers.some((block) => referenceLabel(block) === previous);
+    const conflicts = peers.filter((block) => referenceLabel(block) === next);
+    if (target.type === 'image') {
+        target.title = next;
+    } else {
+        target.name = next;
+    }
+
+    // Resolve both names against their owners before the rename, including a newly ambiguous name.
+    const replacements = new Map<string, string>();
+    if (previous && previousUnique) {
+        replacements.set(previous, blockReference(target, blocks));
+    }
+
+    if (next && conflicts.length === 1) {
+        replacements.set(next, blockReference(conflicts[0]!, blocks));
+    }
+
+    if (!replacements.size) {
+        return;
+    }
+
+    for (const block of blocks) {
+        if (block.type !== 'static' || !block.markdown || !block.body.includes(`{{${target.type}:`)) {
+            continue;
+        }
+
+        block.body = block.body.replace(placementLine, function updateMarker(line, type: string, raw: string) {
+            const key = raw.trim();
+            const replacement = replacements.get(key);
+            if (type !== target.type || key.startsWith('#') || !replacement) {
+                return line;
             }
 
+            return line.replace(/\{\{.*\}\}/, () => replacement);
+        });
+    }
+}
+
+// Resolve references before selecting a day so empty days also consume their markers.
+export function placeReferencedBlocks(blocks: PrayerContentBlock[], source = blocks) {
+    const referencedIds = new Set<string>();
+    const targets = source.filter((block) => block.type !== 'static');
+    if (!targets.length) {
+        return {
+            orderedBlocks: blocks,
+            referencedIds,
+        };
+    }
+
+    const placed = blocks.map((block): PrayerContentBlock[] => {
+        if (block.type !== 'static' || !block.markdown) {
+            return [block];
+        }
+
+        const parts: PrayerContentBlock[] = [];
+        let start = 0;
+        for (const match of block.body.matchAll(placementLine)) {
+            const key = match[2]!.trim();
+            const matches = targets.filter((item) => {
+                if (item.type !== match[1]) {
+                    return false;
+                }
+
+                return key.startsWith('#') ? item.id === key.slice(1) : referenceLabel(item) === key;
+            });
+            const section = matches[0];
+            if (!key || matches.length !== 1 || !section) {
+                continue;
+            }
+
+            const body = block.body.slice(start, match.index).replace(/\r?\n$/, '');
+            if (body.trim() || (!start && block.title)) {
+                parts.push({
+                    ...block,
+                    id: start ? `${block.id}:part:${start}` : block.id,
+                    title: start ? '' : block.title,
+                    body,
+                });
+            }
+
+            parts.push({
+                ...section,
+                id: referencedIds.has(section.id) ? `${block.id}:insert:${match.index}` : section.id,
+            });
+            referencedIds.add(section.id);
+            start = match.index + match[0].length + 1;
+        }
+
+        if (!start) {
+            return [block];
+        }
+
+        const body = block.body.slice(start);
+        if (body.trim()) {
+            parts.push({
+                ...block,
+                id: `${block.id}:part:${start}`,
+                title: '',
+                body,
+            });
+        }
+
+        return parts;
+    });
+
+    const orderedBlocks = placed.flatMap((parts, index) => {
+        const original = blocks[index]!;
+        return original.type !== 'static' && referencedIds.has(original.id) ? [] : parts;
+    });
+
+    return {
+        orderedBlocks,
+        referencedIds,
+    };
+}
+
+export function renderContentBlocks(blocks: PrayerContentBlock[], dayNumber: number): string {
+    return renderSelectedBlocks(blocks, dayNumber)
+        .map((block) => {
             if (block.type === 'image') {
                 return block.title || block.alt;
             }
 
-            return [block.title, readableBody(block)].filter(Boolean).join('\n');
+            return [block.name, block.title, readableBody(block)].filter(Boolean).join('\n');
         })
         .filter(Boolean)
         .join('\n\n');
 }
 
-export function renderSelectedBlocks(blocks: PrayerContentBlock[], dayNumber: number): SelectedPrayerContentBlock[] {
-    return blocks.flatMap((block): SelectedPrayerContentBlock[] => {
+export function renderSelectedBlocks(
+    blocks: PrayerContentBlock[],
+    dayNumber: number,
+    sectionSource = blocks,
+): SelectedPrayerContentBlock[] {
+    return placeReferencedBlocks(blocks, sectionSource).orderedBlocks.flatMap((block): SelectedPrayerContentBlock[] => {
         if (block.type === 'dynamic') {
             const day = block.days.find((item) => item.dayNumber === dayNumber);
             const selected = {
@@ -148,11 +297,17 @@ export function renderSelectedBlocks(blocks: PrayerContentBlock[], dayNumber: nu
         }
 
         if (block.type === 'image') {
-            const selected = { ...block, body: '' };
+            const selected = {
+                ...block,
+                title: block.showImageTitle === false ? '' : block.title,
+                body: '',
+            };
             return selected.title || selected.imageUrl ? [selected] : [];
         }
 
-        return block.title || block.body ? [{ ...block }] : [];
+        return block.title || block.body ? [{
+            ...block,
+        }] : [];
     });
 }
 

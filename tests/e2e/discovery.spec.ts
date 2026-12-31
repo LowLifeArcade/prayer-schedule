@@ -21,6 +21,10 @@ test('listing fields survive drafts and publication, and editing preserves praye
     await page.goto(`/prayer/${draft.id}/edit`);
     await waitForHydration(page);
     const description = page.getByLabel('Description', { exact: true });
+    await expect(description).toBeHidden();
+    await page.locator('summary', {
+        hasText: 'Prayer details',
+    }).click();
     await expect(description).toHaveValue(listing.description);
     await expect(description).toHaveAttribute('maxlength', '280');
     await expect(page.getByLabel('Category')).toHaveValue('Litanies');

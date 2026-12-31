@@ -73,8 +73,7 @@ async function onSave(isDraft = false) {
         });
         await returnFromEdit();
     } catch (error) {
-        console.error({ error });
-        errorMessage.value = 'Could not save this prayer.';
+        errorMessage.value = prayerSaveMessage(error, 'Could not save this prayer.');
     } finally {
         saving.value = false;
     }

@@ -29,6 +29,7 @@ export interface PrayerDynamicContentBlock {
 export interface PrayerImageContentBlock {
     id: string;
     type: 'image';
+    showImageTitle?: boolean;
     title: string;
     imageUrl: string;
     alt: string;
@@ -88,6 +89,7 @@ export interface PrayerEditorContentBlock {
     type: PrayerContentBlock['type'];
     name: string;
     showSectionName: boolean;
+    showImageTitle: boolean;
     title: string;
     body: string;
     imageUrl: string;
@@ -115,7 +117,9 @@ export interface PrayerEditorLoadInput extends Partial<PrayerMetadata> {
     body?: string;
     editBody?: string;
     hasVariants?: boolean;
-    days?: Omit<PrayerEditorDay, 'useThumbnail'>[];
+    days?: (Omit<PrayerEditorDay, 'useThumbnail'> & {
+        contentMode?: PrayerContentMode;
+    })[];
     contentBlocks?: PrayerContentBlock[];
 }
 

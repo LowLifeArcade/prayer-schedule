@@ -46,7 +46,15 @@
                         <PrayerEditorOptions :editor="editor" />
                     </div>
                 </header>
-                <p v-if="errorMessage" role="alert" class="error">{{ errorMessage }}</p>
+                <p
+                    v-if="errorMessage"
+                    ref="alert"
+                    role="alert"
+                    tabindex="-1"
+                    class="error"
+                >
+                    {{ errorMessage }}
+                </p>
                 <div class="btns">
                     <button type="submit" class="btn form" :disabled="saving">
                         {{ saving ? busyLabel : creating ? 'Create' : 'Save Changes' }}
@@ -72,6 +80,11 @@ const { creating = false } = defineProps<{
     dates?: Record<string, number | null | undefined>;
 }>();
 const emit = defineEmits<{ submit: []; saveDraft: []; cancel: []; back: []; home: [] }>();
+const alert = ref<HTMLElement>();
+watch(alert, function showSaveError(element) {
+    element?.focus();
+});
+
 const formId = useId();
 const busyLabel = computed(() => creating ? 'Creating…' : 'Saving…');
 </script>

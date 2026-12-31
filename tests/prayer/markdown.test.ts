@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parsePrayer, readableBody } from '../../shared/prayer/markdown';
+import { editableSection, parsePrayer, readableBody } from '../../shared/prayer/markdown';
 import { normalizePrayerWritePayload } from '../../shared/prayer/payload';
 import { parseContentBlocks, renderSelectedBlocks } from '../../shared/prayer/content';
 import { prayerSearchText } from '../../shared/prayer/search';
@@ -86,4 +86,27 @@ it('respects escaped literal punctuation in converted legacy text', () => {
             markdown: true,
         }),
     ).toBe('# Title\n- Item\n*literal* [large]text[/large] \\');
+});
+
+it('converts a legacy title once while keeping plain text literal', () => {
+    const original = {
+        title: 'Faith *and* hope',
+        body: '# Literal\n**Text**\n{{image:Mary}}\n- List',
+    };
+    const edited = editableSection(original);
+    expect(edited.title).toBe('');
+    expect(edited.markdown).toBe(true);
+    expect(readableBody(edited)).toBe(`${original.title}\n${original.body}`);
+    expect(editableSection(edited)).toEqual(edited);
+});
+
+it('keeps existing Markdown and avoids repeating a matching heading', () => {
+    const day = {
+        title: 'Hope',
+        markdown: true,
+        body: '**Amen**',
+    };
+    expect(editableSection(day, true).body).toBe('### Hope\n**Amen**');
+    day.body = '# *Hope*\n**Amen**';
+    expect(editableSection(day).body).toBe(day.body);
 });

@@ -41,6 +41,36 @@
                         {{ size }}
                     </option>
                 </select>
+                <select
+                    v-if="sections?.length"
+                    aria-label="Insert dynamic section"
+                    title="Insert by unique section name. Unnamed or duplicate sections use their ID."
+                    @change="insertSection"
+                >
+                    <option value="" selected disabled>Insert dynamic section</option>
+                    <option
+                        v-for="(section, index) in sections"
+                        :key="section.id"
+                        :value="blockReference(section, sections)"
+                    >
+                        {{ index + 1 }}. {{ section.name.trim() || 'Dynamic section' }}
+                    </option>
+                </select>
+                <select
+                    v-if="images?.length"
+                    aria-label="Insert image"
+                    title="Insert by unique image title. Untitled or duplicate images use their ID."
+                    @change="insertSection"
+                >
+                    <option value="" selected disabled>Insert image</option>
+                    <option
+                        v-for="(image, index) in images"
+                        :key="image.id"
+                        :value="blockReference(image, images)"
+                    >
+                        {{ index + 1 }}. {{ image.title.trim() || image.alt.trim() || 'Image' }}
+                    </option>
+                </select>
                 <button
                     v-for="level in 3"
                     :key="level"
@@ -80,8 +110,41 @@
             v-if="preview"
             class="sample"
         >
+            <template v-if="sectionPreview">
+                <label v-if="body.includes('{{dynamic:') && sections?.length">
+                    Preview {{ unit }}
+                    <select v-model.number="previewDay">
+                        <option
+                            v-for="number in dayCount"
+                            :key="number"
+                            :value="number"
+                        >
+                            {{ number }}
+                        </option>
+                    </select>
+                </label>
+                <div
+                    v-for="part in sectionPreview"
+                    :key="part.id"
+                >
+                    <h3 v-if="part.name">{{ part.name }}</h3>
+                    <h4 v-if="part.title">{{ part.title }}</h4>
+                    <img
+                        v-if="part.type === 'image' && part.imageUrl"
+                        :src="part.imageUrl"
+                        :alt="part.alt || part.title || 'Prayer image'"
+                        class="preview-image"
+                    />
+                    <PrayerText
+                        v-if="part.body"
+                        :body="part.body"
+                        :markdown="part.markdown"
+                    />
+                </div>
+                <span v-if="!sectionPreview.length">Nothing to preview yet.</span>
+            </template>
             <PrayerText
-                v-if="body"
+                v-else-if="body"
                 :body="body"
                 :markdown="markdown"
             />
@@ -98,18 +161,49 @@
     </div>
 </template>
 <script setup lang="ts">
-defineProps<{ placeholder: string }>();
+import { escapePrayerText } from '~~/shared/prayer/markdown';
+import {
+    blockReference,
+    normalizeContentBlocks,
+    renderSelectedBlocks,
+    type PrayerEditorContentBlock,
+} from '~~/shared/prayer';
+
+const props = defineProps<{
+    placeholder: string;
+    sections?: PrayerEditorContentBlock[];
+    images?: PrayerEditorContentBlock[];
+    unit?: string;
+    dayCount?: number;
+}>();
 const body = defineModel<string>({
     required: true,
 });
 const markdown = defineModel<boolean>('markdown');
 const preview = ref(false);
+const previewDay = ref(1);
+const sectionPreview = computed(function previewSections() {
+    if (!markdown.value || !/\{\{(?:dynamic|image):/.test(body.value)) {
+        return null;
+    }
+
+    const block = {
+        id: 'preview',
+        type: 'static' as const,
+        title: '',
+        body: body.value,
+        markdown: true,
+    };
+    const targets = [...(props.sections ?? []), ...(props.images ?? [])];
+    return renderSelectedBlocks([block], previewDay.value, normalizeContentBlocks(targets, true));
+});
+
 const field = ref<HTMLTextAreaElement>();
 const sizes = ['Small', 'Normal', 'Large', 'XL'];
 
 // Escape literal punctuation when a formatting action converts a plain block.
 function sourceText(text: string) {
-    return markdown.value ? text : text.replace(/[\\*\[]|^[#-]/gm, '\\$&');
+    return markdown.value ? text : escapePrayerText(text);
 }
 
 function selection() {
@@ -139,6 +233,16 @@ async function replace(start: number, end: number, value: string, offset = 0, le
     await nextTick();
     field.value?.focus();
     field.value?.setSelectionRange(start + offset, start + offset + length);
+}
+
+function insertSection(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const { text, start, end } = selection();
+    const before = start && text[start - 1] !== '\n' ? '\n' : '';
+    const after = text[end] === '\n' ? '' : '\n';
+    const value = `${before}${select.value}${after}`;
+    select.selectedIndex = 0;
+    return replace(start, end, value, value.length, 0);
 }
 
 const linePrefix = /^(#{1,3}|[-*]) /;
@@ -283,6 +387,13 @@ function shortcut(event: KeyboardEvent) {
 }
 .preview {
     margin-left: auto;
+}
+.preview-image {
+    display: block;
+    max-width: 100%;
+    max-height: 36rem;
+    margin: 1rem auto;
+    object-fit: contain;
 }
 .sample {
     white-space: pre-wrap;

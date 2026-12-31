@@ -24,7 +24,7 @@ function inline(source: string): Run[] {
         ];
     }
 
-    const tokens = source.split(/(\\[\\*#\[-]|\*{1,3}|\[\/?(?:small|large|xl)\])/g);
+    const tokens = source.split(/(\\[\\*#\[{-]|\*{1,3}|\[\/?(?:small|large|xl)\])/g);
     const stack: number[] = [];
     const pairs = new Map<number, number>();
     // A triple delimiter can open two styles or close them in reverse order.
@@ -81,7 +81,7 @@ function inline(source: string): Run[] {
         const other = pairs.get(i);
         if (other === undefined) {
             runs.push({
-                text: text.startsWith('\\') && /^\\[\\*#\[-]$/.test(text) ? text.slice(1) : text,
+                text: text.startsWith('\\') && /^\\[\\*#\[{-]$/.test(text) ? text.slice(1) : text,
                 marks: marks.filter(
                     (mark, index) => mark === 'strong' || mark === 'em' || index === marks.findLastIndex(isSize),
                 ),
@@ -133,4 +133,32 @@ export function readableBody(value: { body: string; markdown?: boolean }) {
     return parsePrayer(value.body)
         .map((line) => line.runs.map((run) => run.text).join(''))
         .join('\n');
+}
+
+export function escapePrayerText(text: string) {
+    return text.replace(/[\\*\[]|^[#-]|\{(?=\{(?:dynamic|image):)/gm, '\\$&');
+}
+
+export function editableSection(section: { title: string; body: string; markdown?: boolean }, nested = false) {
+    const title = section.title.trim();
+    if (!title) {
+        return {
+            title: '',
+            body: section.body,
+            markdown: Boolean(section.markdown),
+        };
+    }
+
+    const body = section.markdown ? section.body : escapePrayerText(section.body);
+    const firstLine = body.trimStart().split(/\r?\n/, 1)[0] || '';
+    const alreadyPresent = /^#{1,3}\s/.test(firstLine) && readableBody({
+        body: firstLine,
+        markdown: true,
+    }).trim() === title;
+    const heading = `${nested ? '###' : '##'} ${escapePrayerText(title)}`;
+    return {
+        title: '',
+        body: alreadyPresent ? body : [heading, body].filter(Boolean).join('\n'),
+        markdown: true,
+    };
 }

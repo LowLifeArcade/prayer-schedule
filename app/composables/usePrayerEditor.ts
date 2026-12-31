@@ -1,4 +1,6 @@
 import { computed, reactive } from 'vue';
+import { editableSection } from '../../shared/prayer/markdown';
+import { isRecord } from '../../shared/prayer/guards';
 import type { PrayerEditorContentBlock, PrayerEditorDay, PrayerEditorLoadInput, PrayerEditorState } from '~~/shared/prayer';
 
 type ContentBlockType = PrayerEditorContentBlock['type'];
@@ -28,12 +30,53 @@ export function createEditorContentBlock(type: ContentBlockType = 'static', dayC
         markdown: true,
         name: '',
         showSectionName: false,
+        showImageTitle: false,
         title: '',
         body: '',
         imageUrl: '',
         alt: '',
         days: type === 'dynamic' ? createDynamicDays(dayCount) : [],
     };
+}
+
+// Older prayers stored the main passage and optional daily text separately.
+// Retain the reader's passage IDs so existing notes still have a target.
+export function legacyEditorBlocks(value: PrayerEditorLoadInput): PrayerEditorContentBlock[] {
+    const days = value.days ?? [];
+    const shared = value.editBody ?? value.body ?? '';
+    const main = createEditorContentBlock('static');
+    main.id = 'body';
+    main.markdown = false;
+    main.body = shared;
+    if (!days.length) {
+        return [main];
+    }
+
+    const daily = createEditorContentBlock('dynamic', days.length);
+    daily.id = 'day';
+    daily.days = days.map((day) => ({
+        dayNumber: day.dayNumber,
+        title: '',
+        body: day.contentMode === 'dynamic' && day.body !== shared ? day.body || '' : '',
+        markdown: false,
+    }));
+
+    if (days.some((day) => day.contentMode !== 'dynamic')) {
+        main.type = 'dynamic';
+        main.body = '';
+        main.days = days.map((day) => ({
+            dayNumber: day.dayNumber,
+            title: '',
+            body: day.contentMode === 'dynamic' ? shared : day.body || '',
+            markdown: false,
+        }));
+    }
+
+    if (!main.body && !main.days.length) {
+        return [daily];
+    }
+
+    return daily.days.some((day) => day.body) ? [main, daily] : [main];
 }
 
 export function createPrayerEditorState(): PrayerEditorState {
@@ -95,7 +138,14 @@ export function serializeEditorContentBlocks(prayer: PrayerEditorState) {
             }
 
             if (block.type === 'image') {
-                return { id: block.id, type: block.type, title: block.title, imageUrl: block.imageUrl, alt: block.alt };
+                return {
+                    id: block.id,
+                    type: block.type,
+                    title: block.title,
+                    showImageTitle: block.showImageTitle,
+                    imageUrl: block.imageUrl,
+                    alt: block.alt,
+                };
             }
 
             return {
@@ -150,6 +200,19 @@ export function buildEditorPrayerPayload(prayer: PrayerEditorState) {
     };
 }
 
+export function prayerSaveMessage(error: unknown, fallback: string) {
+    if (!isRecord(error) || !isRecord(error.data)) {
+        return fallback;
+    }
+
+    const details = error.data.data;
+    if (isRecord(details) && typeof details.reason === 'string') {
+        return details.reason;
+    }
+
+    return fallback;
+}
+
 export function usePrayerEditor() {
     const { clearOcrStatus, imageFileToDataUrl, imageFileToText } = usePrayerImageTools();
     const prayer = reactive(createPrayerEditorState());
@@ -200,34 +263,31 @@ export function usePrayerEditor() {
                 if (block.type === 'dynamic') {
                     editorBlock.name = block.name;
                     editorBlock.showSectionName = block.showSectionName ?? true;
-                    editorBlock.days = block.days.map((day, index) => ({
-                        dayNumber: day.dayNumber || index + 1,
-                        title: day.title,
-                        body: day.body,
-                        markdown: Boolean(day.markdown),
-                    }));
-                } else {
+                    const savedDays = new Map(block.days.map((day) => [day.dayNumber, day]));
+                    editorBlock.days = createDynamicDays(dayCount).map((empty) => {
+                        const saved = savedDays.get(empty.dayNumber);
+                        if (!saved) {
+                            return empty;
+                        }
+
+                        return {
+                            dayNumber: saved.dayNumber,
+                            ...editableSection(saved, editorBlock.showSectionName && Boolean(block.name)),
+                        };
+                    });
+                } else if (block.type === 'image') {
                     editorBlock.title = block.title;
-                    if (block.type === 'image') {
-                        editorBlock.imageUrl = block.imageUrl;
-                        editorBlock.alt = block.alt;
-                    } else {
-                        editorBlock.body = block.body;
-                        editorBlock.markdown = Boolean(block.markdown);
-                    }
+                    editorBlock.showImageTitle = block.showImageTitle ?? true;
+                    editorBlock.imageUrl = block.imageUrl;
+                    editorBlock.alt = block.alt;
+                } else {
+                    Object.assign(editorBlock, editableSection(block));
                 }
 
                 return editorBlock;
             });
-        } else if (value.days?.length) {
-            const block = createEditorContentBlock('dynamic', dayCount);
-            block.days = value.days.map((day) => ({ dayNumber: day.dayNumber, title: '', body: day.body || '' }));
-            prayer.contentBlocks = [block];
         } else {
-            const block = createEditorContentBlock('static', dayCount);
-            block.markdown = false;
-            block.body = value.body || value.editBody || '';
-            prayer.contentBlocks = [block];
+            prayer.contentBlocks = legacyEditorBlocks(value);
         }
 
         syncDays();
@@ -319,10 +379,6 @@ export function usePrayerEditor() {
         return day;
     }
 
-    function getDynamicBlockLabel(block: PrayerEditorContentBlock) {
-        return block.name.trim() || `dynamic section ${dynamicContentBlocks.value.findIndex((item) => item.id === block.id) + 1}`;
-    }
-
     async function onImageDrop(event: DragEvent, handler: (file: File) => Promise<void>) {
         const file = event.dataTransfer?.files?.[0];
         if (file) {
@@ -394,7 +450,6 @@ export function usePrayerEditor() {
                 day.body = [day.body, importedText].filter(Boolean).join('\n\n');
             } else {
                 const imported = createEditorContentBlock('static', prayer.dayCount);
-                imported.title = 'Imported image text';
                 imported.body = importedText;
                 prayer.contentBlocks.push(imported);
             }
@@ -417,18 +472,20 @@ export function usePrayerEditor() {
     }
 
     function onMultiDayToggle() {
-        if ((prayer.isMultiDay || prayer.hasVariants) && !prayer.contentBlocks.some((block) => block.type === 'dynamic')) {
-            prayer.contentBlocks.push(createEditorContentBlock('dynamic', prayer.dayCount));
-        } else if (!prayer.isMultiDay && !prayer.hasVariants) {
+        if (!prayer.isMultiDay && !prayer.hasVariants) {
             prayer.contentBlocks = prayer.contentBlocks.map((block) => {
                 if (block.type !== 'dynamic') {
                     return block;
                 }
 
                 const replacement = createEditorContentBlock('static', prayer.dayCount);
-                replacement.title = block.name || block.title;
-                replacement.markdown = block.days[0]?.markdown;
-                replacement.body = block.days[0]?.body || '';
+                const firstDay = block.days[0];
+                const content = editableSection({
+                    title: block.name || block.title,
+                    markdown: firstDay?.markdown,
+                    body: firstDay?.body || '',
+                });
+                Object.assign(replacement, content);
                 return replacement;
             });
         }
@@ -451,7 +508,6 @@ export function usePrayerEditor() {
         removeContentBlock,
         moveContentBlock,
         getDynamicDay,
-        getDynamicBlockLabel,
         onImageDrop,
         setDisplayImage,
         setDayThumbnailImage,

@@ -1,5 +1,5 @@
 import type { PrayerWritePayload } from '~~/shared/prayer';
-import { PrayerNotFoundError, PrayerService, PrayerValidationError } from '../../domain/prayer-service';
+import { PrayerService } from '../../domain/prayer-service';
 import { D1PrayerWriteRepository } from '../../repositories/d1-prayer-write-repository';
 
 export default defineEventHandler(async (event) => {
@@ -26,15 +26,6 @@ export default defineEventHandler(async (event) => {
             days: prayer.days,
         };
     } catch (error) {
-        if (error instanceof PrayerValidationError) {
-            throw createError({ statusCode: 422, message: error.message });
-        }
-
-        if (error instanceof PrayerNotFoundError) {
-            throw createError({ statusCode: 404, message: error.message });
-        }
-
-        console.error({ error });
-        throw createError({ statusCode: 422, message: 'could not update prayer' });
+        throw prayerWriteError(error);
     }
 });

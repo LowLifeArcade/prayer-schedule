@@ -1,6 +1,8 @@
 <template>
-    <fieldset class="listing">
-        <legend>Prayer details</legend>
+    <fieldset
+        class="listing"
+        aria-label="Prayer details"
+    >
         <label class="category"
             >Prayer author
             <input
@@ -84,12 +86,8 @@ defineProps<{ prayer: PrayerEditorState }>();
     corner-shape: var(--surface-corner);
     font-size: 1.65rem;
 }
-legend,
 label {
     font-weight: 700;
-}
-legend {
-    padding-inline: 0.6rem;
 }
 .category,
 .description {

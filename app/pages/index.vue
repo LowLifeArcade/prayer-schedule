@@ -513,8 +513,8 @@ async function onAddPrayer(isDraft = false) {
         resetPrayerEditor();
         refresh();
     } catch (error) {
-        console.error({ error });
-        createErrorMessage.value = isDraft ? 'Could not save this draft.' : 'Could not create this prayer.';
+        const fallback = isDraft ? 'Could not save this draft.' : 'Could not create this prayer.';
+        createErrorMessage.value = prayerSaveMessage(error, fallback);
     } finally {
         creatingPrayer.value = false;
     }

@@ -1,10 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createPrayer, loginBrowser, resetTestData, waitForHydration } from './helpers';
 
 const tinyPng = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
     'base64',
 );
+
+async function addFirstDynamicSection(page: Page) {
+    const sections = page.locator('.content-block.dynamic');
+    await expect(sections).toHaveCount(0);
+    await page.getByRole('button', {
+        name: 'Add dynamic section',
+    }).click();
+    await expect(sections).toHaveCount(1);
+}
 
 test.describe('authenticated prayer UI', () => {
     test.beforeEach(async ({ context }) => {
@@ -57,6 +66,38 @@ test.describe('authenticated prayer UI', () => {
         await expect(page.locator('.prayer .prayed-badge')).toHaveCount(2);
     });
 
+    test('explains rejected creates and keeps the prayer available to correct', async ({ page }) => {
+        await page.goto('/');
+        await waitForHydration(page);
+        await page.locator('.add-prayer').click();
+        const create = page.locator('.compact-header').getByRole('button', {
+            name: 'Create',
+        });
+        const title = page.locator('input[name="title"]');
+        const warning = page.getByText('Please enter a prayer title before saving.');
+        await expect(warning).toBeHidden();
+        await create.click();
+        await expect(title).toBeFocused();
+        await expect(warning).toBeVisible();
+        await title.fill('   ');
+        await create.click();
+        await expect(title).toHaveAttribute('aria-invalid', 'true');
+        await title.fill('Prayer for peace');
+        await expect(warning).toBeHidden();
+        await page.getByPlaceholder('Prayer text').fill('For peace.');
+        await page.locator('summary').filter({
+            hasText: 'Prayer details',
+        }).click();
+        const link = page.getByLabel('Attribution link');
+        await link.fill('ftp://example.org');
+        await create.click();
+        await expect(page.locator('.prayer-form [role=alert]')).toHaveText('Use a valid HTTP or HTTPS attribution link');
+        await expect(page.getByPlaceholder('Prayer text')).toHaveValue('For peace.');
+        await link.fill('https://example.org');
+        await create.click();
+        await expect(page.locator('.prayer-item h3')).toContainText(['Prayer for peace']);
+    });
+
     test('creates a single-day prayer with a display image and OCR-imported text', async ({ page }) => {
         await page.addInitScript(() => {
             window.__PRAYER_TEST_OCR_TEXT__ = 'Imported Hail Mary text';
@@ -72,16 +113,62 @@ test.describe('authenticated prayer UI', () => {
         await imageBlock.locator('input[type=file]').setInputFiles({ name: 'mary.png', mimeType: 'image/png', buffer: tinyPng });
         await expect(imageBlock.locator('img.image-block-preview')).toBeVisible();
 
+        await imageBlock.getByPlaceholder('Optional image title').fill('Our Lady');
+        await imageBlock.getByPlaceholder('Image description').fill('Mary at prayer');
+        const text = page.getByPlaceholder('Prayer text');
+        await text.press('End');
+        await page.getByLabel('Insert image').selectOption({
+            label: '1. Our Lady',
+        });
+        await expect(text).toHaveValue('Opening prayer text\n{{image:Our Lady}}\n');
+        const up = imageBlock.getByLabel('Move block up');
+        await expect(up).toBeDisabled();
+        await page.locator('.text-editor .preview').click();
+        await expect(page.locator('.sample').getByAltText('Mary at prayer')).toBeVisible();
+        const displayTitle = imageBlock.getByRole('checkbox', {
+            name: 'Display image title',
+        });
+        const heading = page.locator('.sample h4');
+        await expect(displayTitle).not.toBeChecked();
+        await expect(heading).toHaveCount(0);
+        await imageBlock.getByText('Display image title').click();
+        await expect(heading).toHaveText('Our Lady');
+        await imageBlock.getByText('Display image title').click();
+        await expect(heading).toHaveCount(0);
+        await page.locator('.text-editor .preview').click();
+        await text.fill('Opening prayer text');
+        await expect(up).toBeEnabled();
+        await text.fill('Opening prayer text\n{{image:Our Lady}}\nAmen');
+        await imageBlock.getByLabel('Rename image').click();
+        await page.getByRole('dialog').getByText('Rename image', {
+            exact: true,
+        }).click();
+        const imageTitle = imageBlock.getByPlaceholder('Optional image title');
+        await imageTitle.fill('Mother of God');
+        await imageTitle.blur();
+        await expect(text).toHaveValue('Opening prayer text\n{{image:Mother of God}}\nAmen');
+        await expect(up).toBeDisabled();
+
         await page.getByText('Read image as text', { exact: true }).locator('input[type=file]').setInputFiles({
             name: 'prayer.png',
             mimeType: 'image/png',
             buffer: tinyPng,
         });
-        await expect(page.getByPlaceholder('Optional section title').last()).toHaveValue('Imported image text');
+        await expect(page.getByPlaceholder('Optional section title')).toHaveCount(0);
         await expect(page.getByPlaceholder('Prayer text').last()).toHaveValue('Imported Hail Mary text');
 
         await page.locator('.compact-header').getByRole('button', { name: 'Create' }).click();
         await expect(page.locator('.prayer').filter({ hasText: 'UI Prayer' })).toBeVisible();
+        const prayers = await (await page.request.get('/api/prayers')).json();
+        const saved = prayers.find((item: { title: string }) => item.title === 'UI Prayer');
+        await page.goto(`/prayer/${saved.id}`);
+        await waitForHydration(page);
+        const parts = page.locator('.prayer-content .prayer-section');
+        await expect(parts.nth(0)).toContainText('Opening prayer text');
+        await expect(parts.nth(1).getByAltText('Mary at prayer')).toBeVisible();
+        await expect(parts.nth(1).locator('.section-title')).toHaveCount(0);
+        await expect(parts.nth(2)).toContainText('Amen');
+        await expect(parts.locator('img')).toHaveCount(1);
     });
 
     test('keeps creation options and actions available on desktop and mobile', async ({ page }) => {
@@ -98,6 +185,7 @@ test.describe('authenticated prayer UI', () => {
         await expect(panel.getByRole('switch')).toHaveCount(4);
         await panel.getByText('Multi day prayer').click();
         await panel.getByRole('spinbutton', { name: 'Days' }).fill('4');
+        await addFirstDynamicSection(page);
         await page.locator('.dynamic-day textarea').first().fill('Lord, hear our prayer.');
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await expect(panel.getByText('Create')).toBeInViewport();
@@ -181,11 +269,19 @@ test.describe('authenticated prayer UI', () => {
             exact: true,
         }).click();
         await page.getByPlaceholder('This content appears every variant').fill('Shared opening');
+        await addFirstDynamicSection(page);
         const names = page.getByPlaceholder('Variant name');
         await names.first().fill('Morning');
         await names.last().fill('Evening');
         const bodies = page.getByPlaceholder('Content for this variant');
+        await expect(bodies).toHaveCount(1);
         await bodies.first().fill('First intention');
+        await page.getByRole('button', {
+            name: 'Add Variant Section',
+            exact: true,
+        }).click();
+        await expect(bodies).toHaveCount(2);
+        await expect(page.locator('.dynamic-day h5').last()).toHaveText('Evening');
         await bodies.last().fill('Second intention');
         await page.locator('.compact-header').getByRole('button', {
             name: 'Create',
@@ -211,6 +307,141 @@ test.describe('authenticated prayer UI', () => {
         await expect(bodies.last()).toHaveValue('Second intention');
     });
 
+    test.describe('touch editor', () => {
+        test.use({
+            hasTouch: true,
+            viewport: {
+                width: 375,
+                height: 812,
+            },
+        });
+
+        test('taps disabled arrows to show and dismiss the placement hint', async ({ page }) => {
+            await page.goto('/');
+            await waitForHydration(page);
+            await page.locator('.add-prayer').tap();
+            await page.locator('input[name="title"]').fill('Touch Novena');
+            await page.getByText('Multi day prayer', {
+                exact: true,
+            }).tap();
+            await addFirstDynamicSection(page);
+            await page.getByPlaceholder('Dynamic section name').fill('Intention');
+            const body = page.locator('.content-block textarea').first();
+            await body.fill('{{dynamic:Intention}}');
+            const controls = page.getByRole('group', {
+                name: 'Section order',
+            }).filter({
+                hasText: 'Markdown controls',
+            });
+            const tooltip = controls.getByRole('tooltip');
+            await controls.tap({
+                position: {
+                    x: 20,
+                    y: 20,
+                },
+            });
+            await expect(tooltip).toBeVisible();
+            await expect(tooltip).toBeInViewport({
+                ratio: 1,
+            });
+            await controls.tap({
+                position: {
+                    x: 65,
+                    y: 20,
+                },
+            });
+            await expect(tooltip).toBeHidden();
+            await controls.tap();
+            await body.tap();
+            await expect(tooltip).toBeHidden();
+        });
+    });
+
+    test('expands days independently inside each dynamic section', async ({ page }) => {
+        await page.goto('/');
+        await waitForHydration(page);
+        await page.locator('.add-prayer').click();
+        await page.getByText('Multi day prayer', {
+            exact: true,
+        }).click();
+        const actions = page.locator('.content-add-actions');
+        await expect(actions.locator('button')).toHaveText(['Add static section', 'Add dynamic section', 'Add image']);
+        await actions.getByRole('button', {
+            name: 'Add static section',
+        }).click();
+        await expect(page.getByPlaceholder('This content appears every day')).toHaveCount(2);
+        await addFirstDynamicSection(page);
+        await page.getByRole('button', {
+            name: 'Add dynamic section',
+        }).click();
+        const sections = page.locator('.content-block.dynamic');
+        const first = sections.first();
+        const second = sections.last();
+        await expect(sections).toHaveCount(2);
+        await expect(first.locator('.dynamic-day')).toHaveCount(1);
+        const add = first.getByRole('button', {
+            name: 'Add Day Section',
+            exact: true,
+        });
+        await add.click();
+        await expect(first.locator('.dynamic-day')).toHaveCount(2);
+        await expect(first.locator('textarea').last()).toBeFocused();
+        await expect(page.locator('.day-detail')).toHaveCount(2);
+        await add.click();
+        await expect(first.locator('.dynamic-day')).toHaveCount(3);
+        await expect(page.locator('.day-detail')).toHaveCount(3);
+        await expect(second.locator('.dynamic-day')).toHaveCount(1);
+    });
+
+    test('preserves existing static and dynamic headings when editing text', async ({ page, context }) => {
+        const prayer = await createPrayer(context.request, {
+            days: [
+                {
+                    dayNumber: 1,
+                },
+                {
+                    dayNumber: 2,
+                },
+            ],
+            contentBlocks: [
+                {
+                    id: 'opening',
+                    type: 'static',
+                    title: 'Opening',
+                    body: 'Come, Holy Spirit.',
+                },
+                {
+                    id: 'daily',
+                    type: 'dynamic',
+                    days: [
+                        {
+                            dayNumber: 1,
+                            title: 'For peace',
+                            body: 'Hear us.',
+                        },
+                    ],
+                },
+            ],
+        });
+        await page.goto(`/prayer/${prayer.id}/edit`);
+        await waitForHydration(page);
+        await expect(page.getByPlaceholder('Optional section title')).toHaveCount(0);
+        const opening = page.getByPlaceholder('This content appears every day');
+        const daily = page.locator('.dynamic-day textarea').first();
+        await expect(opening).toHaveValue('## Opening\nCome, Holy Spirit.');
+        await expect(daily).toHaveValue('## For peace\nHear us.');
+        await opening.fill('## Invocation\nCome, Holy Spirit.');
+        await daily.fill('## For unity\nLord, hear our prayer.');
+        await page.locator('.compact-header').getByText('Save', {
+            exact: true,
+        }).click();
+        await expect(page.locator('.prayer-section :is(h2, h3)')).toHaveText(['Invocation', 'For unity']);
+        await page.goto(`/prayer/${prayer.id}/edit`);
+        await waitForHydration(page);
+        await expect(opening).toHaveValue('## Invocation\nCome, Holy Spirit.');
+        await expect(daily).toHaveValue('## For unity\nLord, hear our prayer.');
+    });
+
     test('creates and edits a multi-day prayer', async ({ page, context }) => {
         await page.goto('/');
         await waitForHydration(page);
@@ -221,16 +452,77 @@ test.describe('authenticated prayer UI', () => {
         await page.locator('.day-stepper input').fill('3');
         await page.locator('.day-stepper input').dispatchEvent('input');
         await expect(page.locator('.day-detail')).toHaveCount(3);
-        await page.getByPlaceholder('Dynamic section name').fill('Daily meditation');
-        const showName = page.getByRole('checkbox', { name: 'Show section name' });
+        await addFirstDynamicSection(page);
+        const sectionName = page.getByPlaceholder('Dynamic section name');
+        await sectionName.fill('Meditation');
+        await sectionName.blur();
+        await expect(sectionName).toBeDisabled();
+        const rename = page.getByRole('button', {
+            name: 'Rename dynamic section',
+        });
+        const modal = page.getByRole('dialog', {
+            name: 'Rename section?',
+        });
+        const staticText = page.locator('.content-block textarea').first();
+        await staticText.fill('{{dynamic:Meditation}}');
+        await rename.click();
+        await expect(modal).toContainText('will update automatically');
+        await modal.getByRole('button', {
+            name: 'Cancel',
+        }).click();
+        await expect(modal).toBeHidden();
+        await expect(sectionName).toBeDisabled();
+        await expect(sectionName).toHaveValue('Meditation');
+        await rename.click();
+        await modal.getByRole('button', {
+            name: 'Rename section',
+        }).click();
+        await expect(modal).toBeHidden();
+        await expect(sectionName).toBeFocused();
+        await sectionName.fill('Daily meditation');
+        await sectionName.press('Enter');
+        await expect(sectionName).toBeDisabled();
+        const header = page.locator('.content-block.dynamic .content-block-header');
+        const moveUp = header.getByRole('button', {
+            name: 'Move block up',
+        });
+        await expect(staticText).toHaveValue('{{dynamic:Daily meditation}}');
+        await expect(moveUp).toBeDisabled();
+        await expect(header.getByRole('button', {
+            name: 'Move block down',
+        })).toBeDisabled();
+        const controls = header.getByRole('group', {
+            name: 'Section order',
+        });
+        const tooltip = header.getByRole('tooltip');
+        await controls.hover();
+        await expect(tooltip).toContainText('Markdown controls where this section appears');
+        await sectionName.hover();
+        await expect(tooltip).toBeHidden();
+        await controls.focus();
+        await expect(tooltip).toBeVisible();
+        await staticText.clear();
+        await expect(moveUp).toBeEnabled();
+        const showName = header.getByRole('checkbox', {
+            name: 'Display section name',
+        });
         await expect(showName).not.toBeChecked();
-        await page.getByText('Show section name', { exact: true }).click();
+        await page.getByText('Display section name', {
+            exact: true,
+        }).click();
         await expect(showName).toBeChecked();
+        await page.getByText('Day details (3)').click();
         await page.getByPlaceholder('Optional day title').nth(0).fill('Hope');
         await page.getByPlaceholder('Optional day title').nth(1).fill('Faith');
-        await page.locator('.dynamic-day input[type=text]').first().fill('Trust');
-        await page.locator('.dynamic-day textarea').nth(0).fill('First day from UI');
+        await expect(page.getByPlaceholder('Optional section title')).toHaveCount(0);
+        await page.locator('.dynamic-day textarea').first().fill('## Trust\nFirst day from UI');
+        const addDay = page.getByRole('button', {
+            name: 'Add Day Section',
+            exact: true,
+        });
+        await addDay.click();
         await page.locator('.dynamic-day textarea').nth(1).fill('Second day from UI');
+        await addDay.click();
         await page.locator('.dynamic-day textarea').nth(2).fill('Third day from UI');
         await page.locator('.compact-header').getByRole('button', { name: 'Create' }).click();
 
@@ -255,7 +547,11 @@ test.describe('authenticated prayer UI', () => {
         await page.goto(`/prayer/${prayer.id}/edit`);
         await waitForHydration(page);
         await expect(showName).toBeChecked();
-        await page.getByText('Show section name', { exact: true }).click();
+        await expect(page.locator('.dynamic-day')).toHaveCount(3);
+        await expect(page.locator('.dynamic-day textarea').last()).toHaveValue('Third day from UI');
+        await page.getByText('Display section name', {
+            exact: true,
+        }).click();
         await page.locator('input[name="title"]').fill('Edited UI Novena');
         await page.getByRole('button', { name: 'Save Changes' }).click();
         await expect(page).toHaveURL(new RegExp(`/prayer/${prayer.id}$`));
@@ -267,7 +563,8 @@ test.describe('authenticated prayer UI', () => {
         await page.goto(`/prayer/${prayer.id}/edit`);
         await waitForHydration(page);
         await expect(showName).not.toBeChecked();
-        await expect(page.getByPlaceholder('Dynamic section name')).toHaveValue('Daily meditation');
+        await expect(sectionName).toHaveValue('Daily meditation');
+        await expect(sectionName).toBeDisabled();
     });
 
     test('marks progress, restarts, and deletes from the prayer list', async ({ page, context }) => {
@@ -500,6 +797,9 @@ test.describe('authenticated prayer UI', () => {
         const days = page.locator('.day-detail');
         const first = days.nth(0);
         const second = days.nth(1);
+        await page.getByText('Day details (2)').click();
+        await first.locator('summary').click();
+        await second.locator('summary').click();
         const thumbnail = 'Thumbnail image URL';
         await expect(first.getByPlaceholder(thumbnail)).toHaveValue('https://example.com/first.jpg');
         await expect(second.getByPlaceholder(thumbnail)).toHaveCount(0);
@@ -527,6 +827,18 @@ test.describe('authenticated prayer UI', () => {
 
             await page.getByText('Multi day prayer', { exact: true }).click();
             await expect(page.locator('.day-detail')).toHaveCount(2);
+            await expect(page.getByPlaceholder('Defaults to your profile name')).toBeHidden();
+            await page.locator('.day-stepper input').fill('9');
+            const summary = page.getByText('Day details (9)');
+            await expect(summary).toBeVisible();
+            const lastDay = page.locator('.day-detail').last();
+            await expect(lastDay).toBeHidden();
+            await summary.click();
+            await expect(lastDay).toBeVisible();
+            await summary.click();
+            await expect(lastDay).toBeHidden();
+            await summary.click();
+            await addFirstDynamicSection(page);
             for (const selector of ['.content-block', '.day-detail']) {
                 const divider = page.locator(selector).nth(1);
                 expect(await divider.evaluate((item) => getComputedStyle(item, '::before').height)).toBe('1px');
@@ -567,6 +879,9 @@ test.describe('authenticated prayer UI', () => {
         await expect(fields.locator('.day-detail')).toHaveCount(2);
         await count.fill('4');
         await expect(fields.locator('.day-detail')).toHaveCount(4);
+        // Give the scrolling assertions a long form even when optional details start collapsed.
+        await fields.getByText('Day details (4)').click();
+        await expect(fields.locator('.day-detail').last()).toBeVisible();
         await page.locator('input[name="title"]').fill('Edited prayer');
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await expect(panel).toBeInViewport();
