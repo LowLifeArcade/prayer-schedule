@@ -167,8 +167,16 @@ export function renameReferencedBlock(blocks: PrayerEditorContentBlock[], target
         return;
     }
 
-    for (const block of blocks) {
-        if (block.type !== 'static' || !block.markdown || !block.body.includes(`{{${target.type}:`)) {
+    const entries = blocks.flatMap<PrayerEditorContentBlock | PrayerDynamicContentDay>((block) => {
+        if (block.type === 'dynamic' && target.type === 'image') {
+            return block.days;
+        }
+
+        return block.type === 'static' ? [block] : [];
+    });
+
+    for (const block of entries) {
+        if (!block.markdown || !block.body.includes(`{{${target.type}:`)) {
             continue;
         }
 
@@ -195,6 +203,18 @@ export function placeReferencedBlocks(blocks: PrayerContentBlock[], source = blo
         };
     }
 
+    function resolvePlacement(match: RegExpMatchArray) {
+        const key = match[2]!.trim();
+        const matches = targets.filter((item) => {
+            if (item.type !== match[1]) {
+                return false;
+            }
+
+            return key.startsWith('#') ? item.id === key.slice(1) : referenceLabel(item) === key;
+        });
+        return key && matches.length === 1 ? matches[0] : undefined;
+    }
+
     const placed = blocks.map((block): PrayerContentBlock[] => {
         if (block.type !== 'static' || !block.markdown) {
             return [block];
@@ -203,16 +223,8 @@ export function placeReferencedBlocks(blocks: PrayerContentBlock[], source = blo
         const parts: PrayerContentBlock[] = [];
         let start = 0;
         for (const match of block.body.matchAll(placementLine)) {
-            const key = match[2]!.trim();
-            const matches = targets.filter((item) => {
-                if (item.type !== match[1]) {
-                    return false;
-                }
-
-                return key.startsWith('#') ? item.id === key.slice(1) : referenceLabel(item) === key;
-            });
-            const section = matches[0];
-            if (!key || matches.length !== 1 || !section) {
+            const section = resolvePlacement(match);
+            if (!section) {
                 continue;
             }
 
@@ -250,6 +262,26 @@ export function placeReferencedBlocks(blocks: PrayerContentBlock[], source = blo
 
         return parts;
     });
+
+    // An image placed on any day should never fall back to appearing on every day.
+    for (const block of blocks) {
+        if (block.type !== 'dynamic') {
+            continue;
+        }
+
+        for (const day of block.days) {
+            if (!day.markdown) {
+                continue;
+            }
+
+            for (const match of day.body.matchAll(placementLine)) {
+                const image = resolvePlacement(match);
+                if (image?.type === 'image') {
+                    referencedIds.add(image.id);
+                }
+            }
+        }
+    }
 
     const orderedBlocks = placed.flatMap((parts, index) => {
         const original = blocks[index]!;
@@ -293,7 +325,33 @@ export function renderSelectedBlocks(
                     markdown: true,
                 } : {}),
             };
-            return selected.title || selected.body ? [selected] : [];
+
+            if (!selected.markdown || !selected.body.includes('{{image:')) {
+                return selected.title || selected.body ? [selected] : [];
+            }
+
+            const images = sectionSource.filter((item) => item.type === 'image');
+            const parts = renderSelectedBlocks([{
+                ...selected,
+                type: 'static',
+                title: selected.title || selected.name || '',
+            }], dayNumber, images);
+            return parts.map((part) => {
+                if (part.type === 'image') {
+                    return {
+                        ...part,
+                        id: `${block.id}:image:${part.id}`,
+                    };
+                }
+
+                const first = part.id === block.id;
+                return {
+                    ...part,
+                    type: 'dynamic',
+                    name: first ? selected.name : '',
+                    title: first ? selected.title : '',
+                };
+            });
         }
 
         if (block.type === 'image') {

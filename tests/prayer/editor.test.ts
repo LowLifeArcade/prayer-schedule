@@ -73,7 +73,11 @@ describe('renaming placed content', () => {
         two.title = 'Evening';
         const text = createEditorContentBlock();
         text.body = '{{image:Morning}}\n{{image:Evening}}';
-        renameReferencedBlock([text, one, two], one, 'Evening');
+        const daily = createEditorContentBlock('dynamic', 2);
+        daily.days[1]!.markdown = true;
+        daily.days[1]!.body = text.body;
+        renameReferencedBlock([text, daily, one, two], one, 'Evening');
+        expect(daily.days[1]!.body).toBe(text.body);
         expect(text.body).toBe(`{{image:#${one.id}}}\n{{image:#${two.id}}}`);
     });
 

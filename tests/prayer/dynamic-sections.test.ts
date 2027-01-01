@@ -125,3 +125,32 @@ it('places untitled images by ID and preserves repeated references with distinct
     expect(parts.map((part) => part.body)).toEqual(['Before', '', 'Between', '', 'After']);
     expect(new Set(parts.map((part) => part.id)).size).toBe(5);
 });
+
+it('shows placed images only on their selected day, including repeated section placements', () => {
+    const blocks = normalizeContentBlocks([
+        {
+            type: 'image',
+            id: 'icon',
+            title: 'Mary',
+            imageUrl: '/mary.png',
+        },
+        {
+            ...intention,
+            showSectionName: true,
+            days: [
+                {
+                    dayNumber: 2,
+                    markdown: true,
+                    body: '{{image:Mary}}\nPrayer\n{{image:#icon}}',
+                },
+            ],
+        },
+        section('{{dynamic:Intention}}\n{{dynamic:Intention}}'),
+    ]);
+    expect(renderContentBlocks(blocks, 1)).toBe('Opening');
+    const parts = renderSelectedBlocks(blocks, 2);
+    expect(parts.filter((part) => part.imageUrl === '/mary.png')).toHaveLength(4);
+    expect(parts.filter((part) => part.name === 'Intention')).toHaveLength(2);
+    expect(parts[3]?.body).toBe('Prayer');
+    expect(new Set(parts.map((part) => part.id)).size).toBe(parts.length);
+});

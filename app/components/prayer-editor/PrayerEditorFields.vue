@@ -207,6 +207,7 @@
                         <PrayerTextEditor
                             v-model="getDynamicDay(block, day.dayNumber).body"
                             v-model:markdown="getDynamicDay(block, day.dayNumber).markdown"
+                            :images="images"
                             :placeholder="`Content for this ${unit}`"
                         />
                         <label
