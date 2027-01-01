@@ -10,6 +10,7 @@ interface PrayerListRow {
     visibility: string;
     has_variants: number;
     isDraft: number;
+    isCollaborator: number;
     prayedDayNumber: number | null;
     prayedAt: number | null;
     prayerCount: number;
@@ -62,6 +63,7 @@ export default defineEventHandler(async (event) => {
             mark.day_number AS prayedDayNumber,
             mark.prayed_at AS prayedAt,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
+            EXISTS(SELECT 1 FROM prayer_collaborators WHERE prayer_id = p.id AND user_id = pp.user_id) AS isCollaborator,
             p.id, p.has_variants, p.title, p.user_id, p.visibility, p.draft_visibility IS NOT NULL AS isDraft, p.show_title_in_thumbnail, p.preview, pb.body, pp.pos
         FROM prayers p
         JOIN prayer_bodies pb
@@ -79,7 +81,9 @@ export default defineEventHandler(async (event) => {
         LEFT JOIN current_prayer_marks mark
             ON mark.prayer_id = p.id AND mark.user_id = pp.user_id AND mark.prayer_date >= coalesce(mark.keep_marks_from, ${today})
         WHERE p.deleted_at IS NULL
-            AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id)
+            AND (p.draft_visibility IS NULL OR p.user_id = pp.user_id OR EXISTS (
+                SELECT 1 FROM prayer_collaborators WHERE prayer_id = p.id AND user_id = pp.user_id
+            ))
     `;
 
     if (!prayers.success) {
@@ -158,6 +162,7 @@ export default defineEventHandler(async (event) => {
             showDescription: Boolean(prayer.showDescription),
             searchText: [prayer.author, prayer.description, ...tags, prayerSearchText(prayer.body, composedBlocks, prayerDays)].join('\n'),
             isDraft: Boolean(prayer.isDraft),
+            isCollaborator: Boolean(prayer.isCollaborator),
             isOwner: prayer.user_id === userId,
             showTitleInThumbnail: prayer.show_title_in_thumbnail !== 0,
             days: prayerDays.map((day) => ({

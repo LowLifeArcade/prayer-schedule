@@ -784,6 +784,14 @@
                     overflow-wrap: anywhere;
                 }
 
+                .contributor-icon {
+                    display: inline-block;
+                    width: 2.2rem;
+                    height: 2.2rem;
+                    margin-inline-end: 0.5rem;
+                    vertical-align: -0.2em;
+                }
+
                 .ctx-menu-section {
                     grid-column: 2;
                     position: relative;

@@ -1,17 +1,22 @@
 <template>
-    <div v-if="loggedIn">
+    <p v-if="loggedIn && !data?.canEdit" role="alert">This prayer is unavailable or you don’t have edit access.</p>
+    <div v-else-if="loggedIn">
         <PrayerEditorForm
             :editor="editor"
             :dates="dates"
             :saving="saving"
             :error-message="errorMessage"
-            :creating="data?.isDraft"
+            :creating="data?.isDraft && data?.isOwner"
+            :contributor="!data?.isOwner"
             @submit="onSave()"
             @save-draft="onSave(true)"
             @cancel="discardTarget = 'back'"
             @back="onBack"
             @home="onHome"
-        />
+        >
+            <PrayerContributors v-if="data?.isOwner" :prayer-id="String(prayerId)" />
+            <p v-else>You’re a contributor. Only the owner can publish or change visibility.</p>
+        </PrayerEditorForm>
         <ConfirmModal
             :open="Boolean(discardTarget)"
             title="Discard changes?"
@@ -69,7 +74,10 @@ async function onSave(isDraft = false) {
     try {
         await interactionFetch(`/api/prayer/${prayerId}`, {
             method: 'put',
-            body: { ...buildPrayerPayload(), isDraft },
+            body: {
+                ...buildPrayerPayload(),
+                isDraft: data.value?.isOwner ? isDraft : data.value?.isDraft,
+            },
         });
         await returnFromEdit();
     } catch (error) {

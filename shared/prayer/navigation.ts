@@ -1,4 +1,8 @@
-import type { PrayerSummary } from './types';
+import type { PrayerSummary, PublicPrayerSummary } from './types';
+
+export function showPublicPrayerEdit(prayer: Pick<PublicPrayerSummary, 'isOwner' | 'isCollaborator' | 'isAdded'>) {
+    return prayer.isOwner || (prayer.isCollaborator && prayer.isAdded);
+}
 
 type ListPrayer = Pick<PrayerSummary, 'id' | 'pos' | 'isDraft' | 'isPrayed' | 'prayedAt'>;
 

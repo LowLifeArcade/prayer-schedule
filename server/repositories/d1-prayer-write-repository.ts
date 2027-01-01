@@ -29,21 +29,30 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
     }
 
     async update(prayer: PrayerWriteRecord) {
-        const existing = await this.d1
-            .prepare('SELECT id, draft_visibility FROM prayers WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
-            .bind(prayer.id, prayer.userId)
-            .first<{ id: string; draft_visibility: string | null }>();
-        if (!existing || (prayer.draftVisibility && !existing.draft_visibility)) {
-            return false;
-        }
-
+        // Recheck permissions for every statement in the atomic batch, including day replacements.
+        const allowed = `EXISTS (
+            SELECT 1 FROM prayers p WHERE p.id = ? AND p.deleted_at IS NULL
+            AND (p.draft_visibility IS NOT NULL OR ? IS NULL)
+            AND (p.user_id = ? OR (
+                p.visibility = ? AND p.draft_visibility IS ?
+                AND EXISTS (SELECT 1 FROM prayer_collaborators c WHERE c.prayer_id = p.id AND c.user_id = ?)
+            ))
+        )`;
+        const access = [
+            prayer.id,
+            prayer.draftVisibility,
+            prayer.userId,
+            prayer.visibility,
+            prayer.draftVisibility,
+            prayer.userId,
+        ];
         const statements = [
             this.d1
                 .prepare(`UPDATE prayers
                     SET title = ?, preview = ?, updated_at = unixepoch(), visibility = ?, draft_visibility = ?, show_title_in_thumbnail = ?,
                         description = ?, category = ?, show_preview = ?, has_variants = ?,
                         author = ?, century = ?, attribution = ?, tags = ?, show_description = ?
-                    WHERE id = ? AND user_id = ? AND deleted_at IS NULL`)
+                    WHERE id = ? AND ${allowed}`)
                 .bind(
                     prayer.title,
                     prayer.preview,
@@ -60,30 +69,31 @@ export class D1PrayerWriteRepository implements PrayerWriteRepository {
                     JSON.stringify(prayer.tags),
                     Number(prayer.showDescription),
                     prayer.id,
-                    prayer.userId,
+                    ...access,
                 ),
-            this.d1.prepare('UPDATE prayer_bodies SET body = ? WHERE prayer_id = ?').bind(prayer.serializedBody, prayer.id),
-            this.d1.prepare('DELETE FROM prayer_days WHERE prayer_id = ?').bind(prayer.id),
-            // Keep existing completion when an owner changes the public listing.
-            this.d1.prepare('DELETE FROM prayer_progress WHERE user_id = ? AND prayer_id = ? AND day_number > ?')
-                .bind(prayer.userId, prayer.id, Math.max(1, prayer.days.length)),
-            ...this.dayStatements(prayer),
+            this.d1.prepare(`UPDATE prayer_bodies SET body = ? WHERE prayer_id = ? AND ${allowed}`)
+                .bind(prayer.serializedBody, prayer.id, ...access),
+            this.d1.prepare(`DELETE FROM prayer_days WHERE prayer_id = ? AND ${allowed}`).bind(prayer.id, ...access),
+            this.d1.prepare(`DELETE FROM prayer_progress WHERE user_id = (SELECT user_id FROM prayers WHERE id = ?)
+                AND prayer_id = ? AND day_number > ? AND ${allowed}`)
+                .bind(prayer.id, prayer.id, Math.max(1, prayer.days.length), ...access),
+            ...this.dayStatements(prayer, allowed, access),
         ];
         const [result] = await this.d1.batch(statements);
         if (!result?.success) {
             throw new Error(result?.error || 'Could not update prayer');
         }
 
-        return true;
+        return result.meta.changes > 0;
     }
 
-    private dayStatements(prayer: PrayerWriteRecord) {
+    private dayStatements(prayer: PrayerWriteRecord, allowed = '1', access: (string | null)[] = []) {
         return prayer.days.map((day) =>
             this.d1
                 .prepare(`INSERT INTO prayer_days
                     (prayer_id, day_number, variant_name, title, body, image_url, thumbnail_image_url, content_mode)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-                .bind(prayer.id, day.dayNumber, day.variantName, day.title, day.body, day.imageUrl, day.thumbnailImageUrl, day.contentMode),
+                    SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${allowed}`)
+                .bind(prayer.id, day.dayNumber, day.variantName, day.title, day.body, day.imageUrl, day.thumbnailImageUrl, day.contentMode, ...access),
         );
     }
 }

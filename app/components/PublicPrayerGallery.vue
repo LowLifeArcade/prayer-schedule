@@ -72,7 +72,7 @@
                             {{ prayerActionLabel(prayer) }}
                         </button>
                         <NuxtLink
-                            v-if="loggedIn && prayer.isOwner"
+                            v-if="loggedIn && showPublicPrayerEdit(prayer)"
                             class="public-prayer-menu__item"
                             :to="editPrayerLocation(prayer.id)"
                             role="menuitem"
@@ -141,7 +141,7 @@
                             {{ prayerActionLabel(selectedPrayer) }}
                         </button>
                         <button
-                            v-if="selectedPrayer.isOwner"
+                            v-if="loggedIn && showPublicPrayerEdit(selectedPrayer)"
                             class="secondary-btn"
                             type="button"
                             @click="onEditPrayer(selectedPrayer.id)"
@@ -164,6 +164,7 @@
 
 <script setup lang="ts">
 import { nextTick } from 'vue';
+import { showPublicPrayerEdit } from '~~/shared/prayer/navigation';
 import { centuryLabel, formatPrayerTitle, prayerCategories } from '~~/shared/prayer';
 import type { PrayerPreviewDetail, PublicPrayerSummary } from '~~/shared/prayer';
 

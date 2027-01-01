@@ -14,13 +14,14 @@ export default defineEventHandler(async (event) => {
     const userId = user?.uid ?? null;
 
     const prayer = await db.sql`
-        SELECT p.*, mark.day_number AS prayedDayNumber,
+        SELECT p.*, c.user_id IS NOT NULL AS isCollaborator, mark.day_number AS prayedDayNumber,
             (SELECT count(*) FROM prayer_daily_marks WHERE prayer_id = p.id) AS prayerCount,
             p.user_id AS creatorId,
             CASE WHEN u.profile_private THEN 'Private' ELSE coalesce(u.profile_name, u.name) END AS creatorName, pb.body, pp.user_id AS added_user_id
         FROM prayers as p
         JOIN prayer_bodies as pb
             ON p.id = pb.prayer_id
+        LEFT JOIN prayer_collaborators c ON c.prayer_id = p.id AND c.user_id = ${userId}
         LEFT JOIN users u ON u.uid = p.user_id
         LEFT JOIN prayer_positions pp
             ON pp.prayer_id = p.id
@@ -29,8 +30,8 @@ export default defineEventHandler(async (event) => {
             ON mark.prayer_id = p.id AND mark.user_id = ${userId} AND mark.prayer_date >= coalesce(mark.keep_marks_from, ${prayerDate(new Date())})
         WHERE p.id = ${id}
             AND p.deleted_at IS NULL
-            AND (p.draft_visibility IS NULL OR p.user_id = ${userId})
-            AND (p.visibility = 'public' OR pp.user_id IS NOT NULL)
+            AND (p.user_id = ${userId} OR c.user_id IS NOT NULL
+                OR (p.draft_visibility IS NULL AND (p.visibility = 'public' OR pp.user_id IS NOT NULL)))
     `;
 
     if (!prayer.success) {
@@ -112,6 +113,7 @@ export default defineEventHandler(async (event) => {
         selectedBlocks,
         selectedDayImageUrl: selectedDay?.image_url || null,
         selectedDayContentMode,
+        canEdit: Boolean(user && (prayerRow.user_id === user.uid || prayerRow.isCollaborator)),
         isOwner: Boolean(user && prayerRow.user_id === user.uid),
         isAdded: Boolean(prayerRow.added_user_id),
         hasVariants,

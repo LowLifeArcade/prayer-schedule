@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getPrayerBookmark, nextUnprayed, orderedPrayers } from '../../shared/prayer/navigation';
+import { getPrayerBookmark, nextUnprayed, orderedPrayers, showPublicPrayerEdit } from '../../shared/prayer/navigation';
 
 function prayer(pos: number, prayedAt: number | null = null, isDraft = false) {
     return {
@@ -23,4 +23,18 @@ it('leaves no bookmark before starting, after daily reset or when the list is co
     expect(getPrayerBookmark([prayer(1, 100), prayer(2, 200), prayer(3, null, true)])).toBeUndefined();
     expect(nextUnprayed([prayer(1, 200), prayer(2)], '2')).toBeUndefined();
     expect(nextUnprayed([prayer(1)], 'missing')).toBeUndefined();
+});
+
+it.each([
+    [true, false, false, true],
+    [false, true, false, false],
+    [false, true, true, true],
+    [false, false, true, false],
+])('shows public edit for owner=%s contributor=%s added=%s', (isOwner, isCollaborator, isAdded, expected) => {
+    const summary = {
+        isOwner,
+        isCollaborator,
+        isAdded,
+    };
+    expect(showPublicPrayerEdit(summary)).toBe(expected);
 });

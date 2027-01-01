@@ -1,7 +1,7 @@
 import type { PublicPrayerSummary } from '../../shared/prayer';
 import { prayerDate, getFirstContentImageUrl, getReadablePreview } from '../../shared/prayer';
 
-type PublicRow = Omit<PublicPrayerSummary, 'tags' | 'showDescription' | 'isPrayed' | 'hasVariants' | 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'showTitleInThumbnail'> & {
+type PublicRow = Omit<PublicPrayerSummary, 'tags' | 'showDescription' | 'isPrayed' | 'hasVariants' | 'imageUrl' | 'readPreview' | 'showPreview' | 'isAdded' | 'isOwner' | 'isCollaborator' | 'showTitleInThumbnail'> & {
     hasVariants: number;
     tags: string;
     showDescription: number;
@@ -12,6 +12,7 @@ type PublicRow = Omit<PublicPrayerSummary, 'tags' | 'showDescription' | 'isPraye
     showPreview: number;
     isAdded: number;
     isOwner: number;
+    isCollaborator: number;
     showTitleInThumbnail: number;
 };
 
@@ -42,6 +43,7 @@ export async function listPublicPrayers(db: D1Database, userId: string | null, c
                  WHEN u.profile_picture LIKE 'data:image/jpeg;%' THEN '/api/profile/' || u.uid || '/photo'
                  ELSE nullif(coalesce(u.profile_picture, u.avatar_url), '') END AS creatorAvatar,
             p.user_id IS ?1 AS isOwner,
+            EXISTS(SELECT 1 FROM prayer_collaborators WHERE prayer_id = p.id AND user_id = ?1) AS isCollaborator,
             CASE WHEN length(pb.body) <= 4096 THEN pb.body END AS body,
             substr(${coverSource}, 1, 4096) AS cover,
             (SELECT substr(body, 1, 320) FROM prayer_days WHERE prayer_id = p.id ORDER BY day_number LIMIT 1) AS firstDayText,
@@ -70,6 +72,7 @@ export async function listPublicPrayers(db: D1Database, userId: string | null, c
             imageUrl,
             readPreview: getReadablePreview(body, row.preview || firstDayText || '', 320),
             isOwner: Boolean(row.isOwner),
+            isCollaborator: Boolean(row.isCollaborator),
             isAdded: Boolean(row.isAdded),
             showPreview: Boolean(row.showPreview),
             showTitleInThumbnail: Boolean(row.showTitleInThumbnail),

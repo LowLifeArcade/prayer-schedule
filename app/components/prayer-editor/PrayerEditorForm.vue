@@ -40,11 +40,12 @@
                         </div>
                     </dl>
                     <span v-if="creating && editor.prayer.isPublic" class="draft-note">
-                        Only you can see this draft until you select Create.
+                        This draft stays private to you and any contributors until you select Create.
                     </span>
                     <div class="edit-options">
-                        <PrayerEditorOptions :editor="editor" />
+                        <PrayerEditorOptions :editor="editor" :contributor="contributor" />
                     </div>
+                    <slot />
                 </header>
                 <p
                     v-if="errorMessage"
@@ -75,6 +76,7 @@
 const { creating = false } = defineProps<{
     editor: ReturnType<typeof usePrayerEditor>;
     creating?: boolean;
+    contributor?: boolean;
     saving: boolean;
     errorMessage: string;
     dates?: Record<string, number | null | undefined>;

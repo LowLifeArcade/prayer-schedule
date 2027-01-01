@@ -63,6 +63,11 @@ export default defineOAuthGoogleEventHandler({
             return sendRedirect(event, '/');
         }
 
+        if (getCookie(event, 'return-to-invitation') === '1') {
+            deleteCookie(event, 'return-to-invitation');
+            return sendRedirect(event, '/invite');
+        }
+
         return sendRedirect(event, '/');
     },
 });

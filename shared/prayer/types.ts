@@ -166,6 +166,7 @@ export interface PrayerSummary extends Partial<PrayerMetadata> {
     showTitleInThumbnail: boolean;
     preview: string;
     pos: number;
+    isCollaborator: boolean;
     isOwner: boolean;
     days: PrayerListDay[];
     hasVariants?: boolean;
@@ -190,6 +191,7 @@ export interface PublicPrayerSummary extends PrayerMetadata {
     hasVariants?: boolean;
     totalDays: number;
     isAdded: boolean;
+    isCollaborator: boolean;
     isOwner: boolean;
     readPreview: string;
     creatorAvatar: string | null;

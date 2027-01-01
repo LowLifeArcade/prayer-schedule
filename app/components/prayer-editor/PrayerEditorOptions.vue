@@ -1,5 +1,5 @@
 <template>
-    <PrayerEditorToggle v-model="prayer.isPublic" label="Public prayer" />
+    <PrayerEditorToggle v-if="!contributor" v-model="prayer.isPublic" label="Public prayer" />
     <PrayerEditorToggle v-model="prayer.showTitleInThumbnail" label="Show title in thumbnail" />
     <PrayerEditorToggle v-model="prayer.isMultiDay" label="Multi day prayer" @change="selectMode(false)" />
     <PrayerEditorToggle v-model="prayer.hasVariants" label="Prayer variants" @change="selectMode(true)" />
@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-const { editor } = defineProps<{ editor: ReturnType<typeof usePrayerEditor> }>();
+const { editor } = defineProps<{ contributor?: boolean; editor: ReturnType<typeof usePrayerEditor> }>();
 const { prayer, onMultiDayToggle, syncDays, changeDayCount } = editor;
 
 function selectMode(variants: boolean) {

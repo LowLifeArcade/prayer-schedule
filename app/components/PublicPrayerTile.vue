@@ -20,6 +20,7 @@
                 <span v-if="prayer.showDescription && prayer.description" class="summary">{{ prayer.description }}</span>
                 <span v-if="excerpt" class="excerpt" :class="{ extra: prayer.showDescription && prayer.description }">{{ excerpt }}</span>
                 <span v-if="prayer.isAdded" class="saved">✓ <span>In my prayers</span></span>
+                <span v-else-if="showContributor" class="saved">Contributor</span>
             </span>
         </button>
         <PrayerTags class="public-tags" :tags="prayer.tags" />
@@ -42,7 +43,11 @@
             <button type="button" :aria-label="`${listLabel} · ${prayer.listCount} lists`"
                 :title="listLabel" :aria-pressed="prayer.isAdded" :disabled="updating" @click="emit('toggle')">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M3 5h17M3 11h10M3 17h6M17 12v10m-5-5h10" />
+                    <g v-if="showContributor">
+                        <circle cx="8" cy="7" r="4" />
+                        <path d="M2 21v-2a5 5 0 0 1 5-5h4M12 22l1-4 7-7 3 3-7 7zM18 13l3 3M19 2v6m-3-3h6" />
+                    </g>
+                    <path v-else d="M3 5h17M3 11h10M3 17h6M17 12v10m-5-5h10" />
                 </svg>
                 {{ prayer.listCount }}
             </button>
@@ -65,9 +70,14 @@ const hasCover = computed(() => prayer.imageUrl && prayer.imageUrl !== failedCov
 const author = computed(() => prayer.creatorName || 'Prayer List');
 const excerpt = computed(() => tileExcerpt(prayer));
 const countLabel = computed(() => `Prayed ${prayer.prayerCount} ${prayer.prayerCount === 1 ? 'time' : 'times'}${prayer.isPrayed ? ' · Prayed today' : ''}`);
+const showContributor = computed(() => loggedIn && prayer.isCollaborator && !prayer.isAdded);
 const listLabel = computed(function getListLabel() {
     if (!loggedIn) {
         return 'Sign in to add';
+    }
+
+    if (showContributor.value) {
+        return 'Add to my prayers · You’re a contributor and can edit this prayer';
     }
 
     return prayer.isAdded ? 'Remove from prayers' : 'Add to my prayers';

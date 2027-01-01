@@ -103,10 +103,28 @@
                 />
                 <div class="title">
                     <h3
-                        v-if="listView || showTileTitle(item)"
+                        v-if="item.isCollaborator || listView || showTileTitle(item)"
                         @click="onPrayerClick(item.id, item.currentDayNumber)"
                     >
-                        {{ item.title || 'Untitled prayer' }}
+                        <svg
+                            v-if="item.isCollaborator"
+                            class="contributor-icon"
+                            role="img"
+                            aria-label="Contributor"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <title>You’re a contributor and can edit this prayer</title>
+                            <circle cx="8" cy="7" r="4" />
+                            <path d="M2 21v-2a5 5 0 0 1 5-5h4M12 22l1-4 7-7 3 3-7 7zM18 13l3 3" />
+                        </svg>
+                        <template v-if="listView || showTileTitle(item)">
+                            {{ item.title || 'Untitled prayer' }}
+                        </template>
                     </h3>
                     <span class="ctx-menu-section">
                         <button
@@ -193,7 +211,7 @@
                                     {{ getProgressMenuLabel(item) }}
                                 </li>
                                 <li
-                                    v-if="item.isOwner && !item.isDraft"
+                                    v-if="(item.isOwner || item.isCollaborator) && !item.isDraft"
                                     role="menuitem"
                                     tabindex="0"
                                     @click.stop="onEdit(item.id)"

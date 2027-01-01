@@ -1,5 +1,8 @@
 -- Local development reset only. Production rebuilds should use migrations.
 
+DROP TABLE IF EXISTS contributor_attempts;
+DROP TABLE IF EXISTS contributor_invitations;
+DROP TABLE IF EXISTS prayer_collaborators;
 DROP TABLE IF EXISTS prayer_annotations;
 DROP VIEW IF EXISTS current_prayer_marks;
 DROP TABLE IF EXISTS prayer_filters;

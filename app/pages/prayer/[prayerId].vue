@@ -472,8 +472,11 @@ const { enabled: keepAwake, supported: canKeepAwake, failed: wakeLockFailed } = 
 const contextActions = computed(() => {
     const actions = [];
 
-    if (data.value?.isOwner) {
-        actions.push({ id: 'edit', label: 'Edit' });
+    if (data.value?.canEdit) {
+        actions.push({
+            id: 'edit',
+            label: 'Edit',
+        });
     }
 
     if (data.value?.isAdded && !data.value.hasVariants && data.value?.totalDays > 1) {
