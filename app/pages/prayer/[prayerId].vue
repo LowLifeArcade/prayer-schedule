@@ -1185,7 +1185,7 @@ async function onRestart() {
         overflow-wrap: anywhere;
         color: var(--color-text);
         font-size: 2.4rem;
-        /* line-height: 1.62; */
+        line-height: 1.62;
         white-space: pre-wrap;
 
         @media (width < 560px) {

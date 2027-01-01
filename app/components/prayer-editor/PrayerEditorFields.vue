@@ -104,6 +104,11 @@
             <div class="content-builder-header">
                 <h4>Prayer Content</h4>
             </div>
+            <PrayerEditorToggle
+                v-if="multiple && dynamicContentBlocks.length"
+                v-model="grouped"
+                :label="`Group by ${unit}`"
+            />
             <section
                 v-for="(block, index) in prayer.contentBlocks"
                 :key="block.id"
@@ -193,7 +198,7 @@
                     :model-value="block.name"
                     @update:model-value="renameReferencedBlock(prayer.contentBlocks, block, $event)"
                 />
-                <template v-if="block.type === 'dynamic'">
+                <template v-if="block.type === 'dynamic' && !grouped">
                     <section
                         v-for="day in prayer.days.slice(0, visibleCounts[block.id])"
                         :key="day.dayNumber"
@@ -204,24 +209,13 @@
                             {{ prayer.hasVariants ? variantLabel(day.dayNumber, day.variantName) : `Day ${day.dayNumber}` }}
                             <small v-if="day.title"> · {{ day.title }}</small>
                         </h5>
-                        <PrayerTextEditor
-                            v-model="getDynamicDay(block, day.dayNumber).body"
-                            v-model:markdown="getDynamicDay(block, day.dayNumber).markdown"
+                        <PrayerEditorDynamicEntry
+                            :editor="editor"
+                            :block="block"
+                            :day="day"
                             :images="images"
-                            :placeholder="`Content for this ${unit}`"
+                            :unit="unit"
                         />
-                        <label
-                            class="image-drop compact"
-                            @dragover.prevent
-                            @drop.prevent="onImageDrop($event, (file) => addTextFromImage(file, day, block))"
-                        >
-                            <span>Read image as this {{ unit }}'s text</span>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                @change="onDynamicTextImageFile($event, day, block)"
-                            />
-                        </label>
                     </section>
                     <button
                         type="button"
@@ -277,6 +271,41 @@
                     </label>
                 </div>
             </section>
+            <template v-if="grouped && multiple && dynamicContentBlocks.length">
+                <section
+                    v-for="day in prayer.days"
+                    :key="day.dayNumber"
+                    class="day-detail grouped-day"
+                >
+                    <h5>
+                        {{ prayer.hasVariants ? variantLabel(day.dayNumber, day.variantName) : `Day ${day.dayNumber}` }}
+                        <small v-if="day.title"> · {{ day.title }}</small>
+                    </h5>
+                    <section
+                        v-for="(block, index) in dynamicContentBlocks"
+                        :key="block.id"
+                        class="dynamic-day"
+                        @focusin="revealed.add(getDynamicDay(block, day.dayNumber))"
+                    >
+                        <h5>{{ block.name.trim() || `Dynamic section ${index + 1}` }}</h5>
+                        <PrayerEditorDynamicEntry
+                            :editor="editor"
+                            :block="block"
+                            :day="day"
+                            :images="images"
+                            :unit="unit"
+                        />
+                    </section>
+                </section>
+                <button
+                    type="button"
+                    class="add-entry"
+                    @click="addDay"
+                >
+                    <SvgPlus size="22" />
+                    {{ prayer.hasVariants ? 'Add variant' : 'Add day' }}
+                </button>
+            </template>
         </div>
         <div class="content-add-actions">
             <button
@@ -343,8 +372,6 @@ const {
     onDisplayImageFile,
     onDayThumbnailImageFile,
     onTextImageFile,
-    onDynamicTextImageFile,
-    addTextFromImage,
 } = editor;
 
 const titleChecked = ref(false);
@@ -359,6 +386,7 @@ function onInvalidTitle(event: Event) {
 
 const multiple = computed(() => prayer.isMultiDay || prayer.hasVariants);
 const images = computed(() => prayer.contentBlocks.filter((block) => block.type === 'image'));
+const grouped = ref(false);
 const revealed = reactive(new WeakSet<PrayerDynamicContentDay>());
 const visibleCounts = computed(function sectionEntryCounts() {
     const counts: Record<string, number> = {};
@@ -474,7 +502,7 @@ function moveOrderedBlock(index: number, direction: number) {
         gap: 1rem;
     }
 
-    .image-drop,
+    :deep(.image-drop),
     .content-add-actions button,
     .content-add-actions label {
         display: inline-flex;
@@ -492,12 +520,12 @@ function moveOrderedBlock(index: number, direction: number) {
         font-weight: 800;
     }
 
-    .image-drop.compact {
+    :deep(.image-drop.compact) {
         width: 100%;
         min-height: 5.6rem;
     }
 
-    .image-drop input,
+    :deep(.image-drop input),
     .content-add-actions input {
         position: absolute;
         width: 1px;
@@ -745,8 +773,8 @@ function moveOrderedBlock(index: number, direction: number) {
 
         .day-detail .toggle-row,
         .content-block .toggle-row,
-        .content-block .image-drop.compact,
-        .day-detail .image-drop.compact,
+        .content-block :deep(.image-drop.compact),
+        .day-detail :deep(.image-drop.compact),
         .content-block-tools button,
         .day-detail .remove-day-btn {
             min-height: 4.4rem;
@@ -760,8 +788,8 @@ function moveOrderedBlock(index: number, direction: number) {
             right: 0;
         }
 
-        .content-block .image-drop.compact,
-        .day-detail .image-drop.compact {
+        .content-block :deep(.image-drop.compact),
+        .day-detail :deep(.image-drop.compact) {
             justify-content: flex-start;
             text-decoration: underline;
             text-underline-offset: 0.3rem;

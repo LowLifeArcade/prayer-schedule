@@ -283,6 +283,13 @@ test.describe('authenticated prayer UI', () => {
         await expect(bodies).toHaveCount(2);
         await expect(page.locator('.dynamic-day h5').last()).toHaveText('Evening');
         await bodies.last().fill('Second intention');
+        const grouping = page.getByRole('switch', {
+            name: 'Group by variant',
+        });
+        await grouping.press('Space');
+        const evening = page.locator('.grouped-day').last();
+        await expect(evening.locator('h5').first()).toHaveText('Evening');
+        await expect(evening.locator('textarea')).toHaveValue('Second intention');
         await page.locator('.compact-header').getByRole('button', {
             name: 'Create',
         }).click();
@@ -391,6 +398,17 @@ test.describe('authenticated prayer UI', () => {
         await expect(first.locator('.dynamic-day')).toHaveCount(3);
         await expect(page.locator('.day-detail')).toHaveCount(3);
         await expect(second.locator('.dynamic-day')).toHaveCount(1);
+        const grouping = page.getByRole('switch', {
+            name: 'Group by day',
+        });
+        await first.locator('textarea').last().fill('Third day');
+        await grouping.press('Space');
+        const entries = page.locator('.grouped-day').last().locator('textarea');
+        await expect(entries).toHaveCount(2);
+        await expect(entries.first()).toHaveValue('Third day');
+        await entries.last().fill('Third day intention');
+        await grouping.press('Space');
+        await expect(second.locator('textarea').last()).toHaveValue('Third day intention');
     });
 
     test('preserves existing static and dynamic headings when editing text', async ({ page, context }) => {
